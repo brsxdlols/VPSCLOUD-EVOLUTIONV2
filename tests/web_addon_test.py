@@ -16,6 +16,12 @@ class WebAddonTests(unittest.TestCase):
         self.assertEqual(one.count('add_menu.opcoes(item)'),1)
         self.assertEqual(one.count('add_menu.opcoes(JSON.stringify'),2)
         self.assertIn('OTHER_ADDON();',one)
+    def test_shortcut_loader_is_versioned_and_cached_with_revalidation(self):
+        conf=w.apache('7070')
+        self.assertIn('menu-recovery.js?v='+w.menu_version(),conf)
+        self.assertIn('must-revalidate',conf)
+        self.assertIn('ExpiresActive Off',conf)
+        self.assertIn('defer></script></head>',conf)
     def test_detects_machine_address_and_actual_docker_port(self):
         info={'HostConfig':{'PortBindings':{'8080/tcp':[{'HostIp':'0.0.0.0','HostPort':'7070'}]}}}
         self.assertEqual(w.address(info,[{'prefsrc':'172.16.30.25'}]),('172.16.30.25:7070','7070'))

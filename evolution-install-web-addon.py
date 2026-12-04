@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Same-origin MK-AUTH entry point. Apache relays only to the fixed local API."""
 from pathlib import Path
+import hashlib
 import ipaddress
 import json
 import os
@@ -44,6 +45,9 @@ def menu(source,host):
     pattern=r'/\* VPSCLOUD-EVOLUTION-BEGIN \*/.*?/\* VPSCLOUD-EVOLUTION-END \*/\n?'
     return re.sub(pattern,lambda _:block,source,flags=re.S) if '/* VPSCLOUD-EVOLUTION-BEGIN */' in source else source.rstrip()+'\n'+block
 
+def menu_version():
+    return hashlib.sha256((PACKAGE/'menu-recovery.js').read_bytes()).hexdigest()[:12]
+
 def apache(port):
     base='/admin/addons/evolution/app/'
     return '''# Managed by VPSCloud Evolution. Fixed loopback upstream; ticket checked by API hook.
@@ -54,12 +58,22 @@ ProxyPass "/admin/addons/evolution/ws/" "ws://127.0.0.1:PORTBASE" connectiontime
 ProxyPassReverse "/admin/addons/evolution/ws/" "ws://127.0.0.1:PORTBASE"
 ProxyPass "BASE" "http://127.0.0.1:PORTBASE" connectiontimeout=3 timeout=60
 ProxyPassReverse "BASE" "http://127.0.0.1:PORTBASE"
+<LocationMatch "^/admin/(?!addons/evolution/app/)">
+    AddOutputFilterByType SUBSTITUTE text/html
+    SubstituteMaxLineLength 2m
+    Substitute "s|</head>|<script src='/admin/addons/evolution/menu-recovery.js?v=MENU_VERSION' defer></script></head>|ni"
+</LocationMatch>
+<LocationMatch "^/admin/(?:addons/addon[^/]*[.]js|addons/evolution/menu-recovery[.]js|menu[.]js[.]hhvm)$">
+    ExpiresActive Off
+    Header set Cache-Control "no-cache, max-age=0, must-revalidate"
+    Header unset Expires
+</LocationMatch>
 <LocationMatch "^/admin/send_titulo\\.hhvm$">
     AddOutputFilterByType SUBSTITUTE text/html
     SubstituteMaxLineLength 2m
     Substitute "s|</body>|<script src='/admin/addons/evolution/title-photo.js'></script></body>|ni"
 </LocationMatch>
-'''.replace('PORT',port).replace('BASE',base)
+'''.replace('PORT',port).replace('BASE',base).replace('MENU_VERSION',menu_version())
 
 def main():
     import grp
@@ -101,14 +115,14 @@ def main():
     os.chown(str(target),0,gid);os.chmod(str(target),0o755)
     shutil.copyfile(str(PACKAGE/'index.php'),str(target/'index.php'));os.chmod(str(target/'index.php'),0o644)
     shutil.copyfile(str(PACKAGE/'reauth.php'),str(target/'reauth.php'));os.chmod(str(target/'reauth.php'),0o644)
-    for name in ['title-photo.php','title-photo.js']:
+    for name in ['title-photo.php','title-photo.js','menu-recovery.js']:
         shutil.copyfile(str(PACKAGE/name),str(target/name));os.chmod(str(target/name),0o644)
     link=target/'addons.class.php'
     if not link.exists():link.symlink_to(ROOT/'include/addons.inc.hhvm')
     original=menu_path.read_text();temp=menu_path.with_suffix('.evolution-tmp')
     temp.write_text(menu(original,host));os.chmod(str(temp),menu_path.stat().st_mode&0o777);os.replace(str(temp),str(menu_path))
     try:
-        run('a2enmod','proxy','proxy_http','proxy_wstunnel','filter','substitute')
+        run('a2enmod','proxy','proxy_http','proxy_wstunnel','filter','substitute','headers','expires')
         CONF.write_text(apache(port));os.chmod(str(CONF),0o644)
         run('a2enconf','vpscloud-evolution-addon')
         run('apache2ctl','-t')
