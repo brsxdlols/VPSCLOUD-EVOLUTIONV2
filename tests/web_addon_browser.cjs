@@ -1,7 +1,7 @@
 const {chromium}=require('/tmp/evolution-browser-check/node_modules/playwright');
 const assert=require('assert/strict');
 (async()=>{const browser=await chromium.launch({headless:true});let page;try{
- page=await browser.newPage();
+ const context=await browser.newContext();page=await context.newPage();
  page.on('pageerror',e=>console.log('Browser error:',e.message));
  page.on('requestfailed',r=>console.log('Request failed:',r.url(),r.failure()?.errorText));
  page.on('websocket',s=>s.on('socketerror',e=>console.log('WebSocket error:',s.url(),e)));
