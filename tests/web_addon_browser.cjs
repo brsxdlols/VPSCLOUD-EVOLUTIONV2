@@ -17,8 +17,17 @@ const assert=require('assert/strict');
  r=await page.goto('http://127.0.0.1/admin/addons/evolution/app/manager/');assert.equal(r.status(),401);
  r=await page.request.get('http://127.0.0.1/admin/addons/evolution/index.php?instances=1');assert.equal(r.status(),401);assert.ok((await r.json()).error);
  r=await page.request.get('http://127.0.0.1/admin/addons/evolution/index.php?globalkey=1');assert.equal(r.status(),401);
+ r=await page.request.get('http://127.0.0.1/admin/addons/evolution/server-test.php');assert.equal(r.status(),401);
  await page.goto('http://127.0.0.1/admin/addons/evolution/login-fixture.php');
  await page.locator('iframe').waitFor();
+ const testPage=await page.context().newPage();await testPage.goto('http://127.0.0.1/admin/addons/evolution/server-test.php');
+ const testCsrf=await testPage.locator('input[name=csrf]').inputValue();
+ let denied=await testPage.request.post('http://127.0.0.1/admin/addons/evolution/server-test.php',{form:{csrf:'wrong',phone:'5511999999999'}});assert.equal(denied.status(),403);
+ denied=await testPage.request.post('http://127.0.0.1/admin/addons/evolution/server-test.php',{form:{csrf:testCsrf,phone:'invalid'}});assert.equal(denied.status(),400);
+ await testPage.getByLabel('Seu numero de teste').fill('5511999999999');await testPage.getByRole('button',{name:'Enviar mensagem de teste'}).click();await testPage.getByText('Teste aceito pela API.',{exact:false}).waitFor();
+ denied=await testPage.request.post('http://127.0.0.1/admin/addons/evolution/server-test.php',{form:{csrf:testCsrf,phone:'5511999999999'}});assert.equal(denied.status(),429);await testPage.close();
+ console.log('PASS saved-server text test with native session, CSRF, phone validation and cooldown');
+
  await page.getByRole('link',{name:'Voltar ao MK-AUTH',exact:true}).waitFor();
  const navHeights=await page.locator(".evolution-tabs>a,.evolution-tabs>button").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));assert.equal(new Set(navHeights).size,1);assert.ok(navHeights[0]>=40);
  const keyEndpoint='http://127.0.0.1/admin/addons/evolution/index.php?globalkey=1';

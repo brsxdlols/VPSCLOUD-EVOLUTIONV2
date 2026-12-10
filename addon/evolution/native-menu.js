@@ -11,6 +11,7 @@
   const type=document.querySelector('select[name="wappservidor"],select[name="wapp_servidor"],select#wapp_servidor')||Array.from(document.querySelectorAll('select')).find(s=>Array.from(s.options).some(o=>o.value==='evolution2_api'));
   const gateway=type&&Array.from(type.options).some(o=>o.value==='evolution2_api')?'evolution2_api':'evolution_api';
   if(!host||host.type==='password')return;
+  if(!document.getElementById('evolution-server-test-link')){const test=document.createElement('a');test.id='evolution-server-test-link';test.href='/admin/addons/evolution/server-test.php';test.className='button is-info';test.textContent='Testar envio WhatsApp';test.style.cssText='display:inline-block;margin:10px 0 10px 8px';host.insertAdjacentElement('afterend',test);}
   const instance=document.querySelector('input[name="wapp_login"]')||document.querySelector('input[name="instancia"]');
   const key=document.querySelector('input[name="wapp_pass"]')||document.querySelector('input[name="instancia_token"]');
   if(instance&&key){
