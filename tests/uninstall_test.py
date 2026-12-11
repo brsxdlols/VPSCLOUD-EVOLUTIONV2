@@ -16,6 +16,19 @@ class UninstallTests(unittest.TestCase):
  def test_remote_context_rejected(self):
   with patch.dict(u.os.environ,{'DOCKER_HOST':'tcp://remote:2375'}):
    with self.assertRaisesRegex(ValueError,'Docker local'):u.inventory(None,None)
+ def test_shared_volume_blocks_removal(self):
+  import json
+  root=types.SimpleNamespace(validate_paths=lambda:None,PROJECT=Path('/opt/vpscloud-evolution-v2'))
+  legacy=types.SimpleNamespace(inventory=lambda:(None,[]),overlap=lambda a,b:False)
+  inside={'Id':'owned','Name':'/evolution_v2_postgres','Config':{'Image':'postgres:15-alpine'},'Image':'pg','Mounts':[{'Type':'volume','Name':'evolution_v2_postgres_data'}]}
+  other={'Id':'outside','Name':'/another-app','Mounts':[{'Type':'volume','Name':'evolution_v2_postgres_data'}]}
+  def run(*args):
+   if args[1:]==('ps','-aq'):return 'owned outside'
+   if args[1]=='inspect':return json.dumps([inside,other])
+   if args[1]=='volume':return 'evolution_v2_postgres_data'
+   self.fail('Unexpected call '+str(args))
+  with patch.dict(u.os.environ,{'DOCKER_HOST':'','DOCKER_CONTEXT':''}),patch.object(u,'paths',return_value=[]),patch.object(u,'run',side_effect=run):
+   with self.assertRaisesRegex(ValueError,'compartilhado'):u.inventory(root,legacy)
  def test_no_logout_or_global_prune(self):
   source=Path(u.__file__).read_text(encoding='utf8')
   self.assertNotIn('/instance/logout',source);self.assertNotIn('system prune',source);self.assertNotIn('volume prune',source)

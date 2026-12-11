@@ -52,8 +52,10 @@ chmod 700 "$REINSTALL_STAGE"; mv -f "$REINSTALL_STAGE" "$REINSTALL_HELPER"
   REINSTALL_HELPER_READY=1
 }
 REINSTALL_REQUESTED=0
+UNINSTALL_REQUESTED=0
+[ "${EVOLUTION_MODE:-apply}" != uninstall ] || UNINSTALL_REQUESTED=1
 [ "${EVOLUTION_MODE:-apply}" != reinstall ] || REINSTALL_REQUESTED=1
-if [ -f "$PROJECT_DIR/installation-identity.json" ]; then
+if [ "$UNINSTALL_REQUESTED" = 0 ] && [ -f "$PROJECT_DIR/installation-identity.json" ]; then
   if [ ! -f "$REINSTALL_HELPER" ]; then echo 'ERRO: referencia de identidade presente, mas auxiliar ausente. Revise antes de continuar.'; exit 1; fi
   if python3 "$REINSTALL_HELPER" --identity-check; then :; else
     IDENTITY_STATUS=$?
@@ -113,16 +115,22 @@ elif docker container inspect evolution_api >/dev/null 2>&1; then
 else
   scenario_line '1;36' 'CENARIO DETECTADO: nenhuma API Evolution com nome padrao encontrada. Verificando se a instalacao nova e segura.'
 fi
-if [ "${EVOLUTION_MODE:-apply}" = apply ] && [ "$REINSTALL_REQUESTED" = 0 ] && docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then
-  echo 'Escolha a acao para esta instalacao V2:'
+if [ "${EVOLUTION_MODE:-apply}" = apply ] && [ "$REINSTALL_REQUESTED" = 0 ] ; then
+  echo 'Escolha a acao para o cenario detectado:'
+  if docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then
   scenario_line '32' '  1) Atualizar versao e componentes do instalador (preserva dados e sessoes quando ja atualizada)'
   scenario_line '1;31' '  2) Reinstalar todo o conjunto Evolution (bancos/configuracoes novos; novo QR necessario)'
-  echo '  0) Cancelar'
+  else
+    scenario_line '32' '  1) Instalar Evolution V2 (migra a V1 identificada, quando presente)'
+  fi
+  scenario_line '1;31' '  3) Desinstalar completamente Evolution V1/V2, incluindo backups locais'
+  echo '  0) Cancelar' 
   printf 'Opcao [1]: '
   V2_ACTION=''; read -r V2_ACTION || true
   case "${V2_ACTION:-1}" in
     1) echo 'Atualizacao selecionada.' ;;
-    2) REINSTALL_REQUESTED=1 ;;
+    2) if docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then REINSTALL_REQUESTED=1; else echo 'Opcao indisponivel sem V2.'; exit 1; fi ;;
+    3) UNINSTALL_REQUESTED=1 ;;
     0) echo 'Cancelado. Instalacao atual preservada.'; exit 0 ;;
     *) echo 'Opcao invalida. Nenhuma alteracao aplicada.'; exit 1 ;;
   esac
@@ -133,6 +141,20 @@ mkdir "$LOCK_DIR" 2>/dev/null || { echo "ERRO: instalador em execucao ou lock pe
 trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# EXPLICIT-UNINSTALL-BEGIN
+if [ "$UNINSTALL_REQUESTED" = 1 ]; then
+  UNINSTALL_STAGE=$(mktemp -d /run/evolution-uninstall.XXXXXX)
+  trap 'rm -f "$UNINSTALL_STAGE/evolution-uninstall.py" "$UNINSTALL_STAGE/evolution-reinstall.py" "$UNINSTALL_STAGE/evolution-retire-v1.py"; rmdir "$UNINSTALL_STAGE" 2>/dev/null || true; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-uninstall.py" -o "$UNINSTALL_STAGE/evolution-uninstall.py"
+  printf '%s  %s\n' 'b898044e112bd04bc58d1600c862a8193110885a5ca3a2195aaa5a5728ae9c0d' "$UNINSTALL_STAGE/evolution-uninstall.py" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-reinstall.py" -o "$UNINSTALL_STAGE/evolution-reinstall.py"
+  printf '%s  %s\n' '46056f9725e1d1bf071569f8870dda4c5f759ef92b285d6f885a17f1f8f1efe0' "$UNINSTALL_STAGE/evolution-reinstall.py" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-retire-v1.py" -o "$UNINSTALL_STAGE/evolution-retire-v1.py"
+  printf '%s  %s\n' 'b69a87a4c1e56ccb08942949b43260eb5896277b9ca04f539f7e267d1b512b82' "$UNINSTALL_STAGE/evolution-retire-v1.py" | sha256sum -c - >/dev/null
+  python3 "$UNINSTALL_STAGE/evolution-uninstall.py" --apply
+  exit 0
+fi
+# EXPLICIT-UNINSTALL-END
 # EXPLICIT-REINSTALL-BEGIN
 if [ "$REINSTALL_REQUESTED" = 1 ]; then
   ensure_reinstall_helper
