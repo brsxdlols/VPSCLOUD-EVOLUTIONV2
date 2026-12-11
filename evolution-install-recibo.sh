@@ -13,14 +13,14 @@ curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLU
 printf '%s  %s\n' 'cf23d1d975c9d69abef4872d25cd7a0e9c1e2242f9a8544e1d076f6d180e668f' "$STAGE/addon/setup.php" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/Recibo_Evolution/agendar_limpeza.php" -o "$STAGE/addon/Recibo_Evolution/agendar_limpeza.php"
 printf '%s  %s\n' '642f2c08dcc6ddf57e107a05e2eaf6bd77fcb1c15d7fef7df59950e07ba2f3ce' "$STAGE/addon/Recibo_Evolution/agendar_limpeza.php" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/Recibo_Evolution/api.php" -o "$STAGE/addon/Recibo_Evolution/api.php"
-printf '%s  %s\n' 'adb4e7f660a720ab77c1747bfe83a1a1d2300343365a713a1d9828d6310e284a' "$STAGE/addon/Recibo_Evolution/api.php" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/Recibo_Evolution/common.php" -o "$STAGE/addon/Recibo_Evolution/common.php"
-printf '%s  %s\n' '4bf3d34332e3353c92eea3566c1e5869bb90ed256a0f7b6ab4e6f484301d4653' "$STAGE/addon/Recibo_Evolution/common.php" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/bb8a81b7e230b476845032e96364edb7c6779f03/addon/Recibo_Evolution/api.php" -o "$STAGE/addon/Recibo_Evolution/api.php"
+printf '%s  %s\n' '65abcabd9ac44226b3b1d9c5865d13a3e675cdc1aa6a4612ac7080490c7ca519' "$STAGE/addon/Recibo_Evolution/api.php" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/bb8a81b7e230b476845032e96364edb7c6779f03/addon/Recibo_Evolution/common.php" -o "$STAGE/addon/Recibo_Evolution/common.php"
+printf '%s  %s\n' '2832900ed4b58f7b9c3133bcec8a8911ac2dee1b44420ef10e161361508f1bc0' "$STAGE/addon/Recibo_Evolution/common.php" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/Recibo_Evolution/enviozap.php" -o "$STAGE/addon/Recibo_Evolution/enviozap.php"
 printf '%s  %s\n' 'bd19256f8e0c9a3a6075ab9c0ef4be8b3fcabd6511cb9a5d9408628561970a0a' "$STAGE/addon/Recibo_Evolution/enviozap.php" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/Recibo_Evolution/index.php" -o "$STAGE/addon/Recibo_Evolution/index.php"
-printf '%s  %s\n' 'd5326e4aedd44857d1d307280b1286302cdd0bcef78ab5fdf1878b3372d19cc5' "$STAGE/addon/Recibo_Evolution/index.php" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/bb8a81b7e230b476845032e96364edb7c6779f03/addon/Recibo_Evolution/index.php" -o "$STAGE/addon/Recibo_Evolution/index.php"
+printf '%s  %s\n' '684c3bad2809be0f203b41e08e2cd690367ea3248750c35cd3d086bb1925bdbd' "$STAGE/addon/Recibo_Evolution/index.php" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/Recibo_Evolution/limpar_log.php" -o "$STAGE/addon/Recibo_Evolution/limpar_log.php"
 printf '%s  %s\n' '15cc4ad7e1ae6c5a2b403e25ed0f50a5d61644329de91276b9cc67aae18c2987' "$STAGE/addon/Recibo_Evolution/limpar_log.php" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/Recibo_Evolution/limpar_tabela.php" -o "$STAGE/addon/Recibo_Evolution/limpar_tabela.php"
