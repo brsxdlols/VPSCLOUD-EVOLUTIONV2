@@ -33,7 +33,13 @@ try {
     if(!preg_match('/^[a-zA-Z0-9_]{1,32}$/',$runtimeUser))throw new Exception('Nome de usuario dedicado invalido.');
     if(is_file($runtimeFile)){$runtime=include($runtimeFile);if($runtime['user']!==$runtimeUser)throw new Exception('Credencial local personalizada; revise antes de substituir.');}
     else {
-        if(rq($db,"SELECT User FROM mysql.user WHERE User='".$runtimeUser."'")->num_rows)throw new Exception('Usuario de banco ja existe sem credencial local; nao sera sobrescrito.');
+        if(rq($db,"SELECT User FROM mysql.user WHERE User='".$runtimeUser."'")->num_rows){
+            if(isset($input['runtime_user']))throw new Exception('Usuario de banco ja existe sem credencial local; nao sera sobrescrito.');
+            // A reinstall archives database.php, but leaves the native MariaDB intact.
+            // Allocate a fresh dedicated account instead of changing the archived account.
+            $runtimeUser='vpscloud_recibo_'.bin2hex(random_bytes(6));
+            if(rq($db,"SELECT User FROM mysql.user WHERE User='".$runtimeUser."'")->num_rows)throw new Exception('Conta nova indisponivel; tente novamente.');
+        }
         $runtime=array('host'=>'127.0.0.1','user'=>$runtimeUser,'password'=>bin2hex(random_bytes(24)),'name'=>$root['name']);
     }
     $dbName='`'.str_replace('`','``',$root['name']).'`';
