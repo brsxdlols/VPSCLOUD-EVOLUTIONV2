@@ -14,19 +14,19 @@
   if(!document.getElementById('evolution-server-test-card')){
    const card=document.createElement('section');card.id='evolution-server-test-card';card.style.cssText='box-sizing:border-box;max-width:700px;margin:24px 0;padding:24px;border:1px solid #d7e1e8;border-radius:10px;background:#fff;color:#263b4b';
    const heading=document.createElement('h3');heading.textContent='Envio real de teste';
-   const help=document.createElement('p');help.textContent='Envia uma mensagem de teste usando o servidor e a instância já gravados. Use seu próprio número ou de alguém que concordou com o teste.';help.style.cssText='line-height:1.5;margin:12px 0';
-   const label=document.createElement('label');label.htmlFor='evolution-server-test-phone';label.textContent='Número de teste';label.style.display='block';
-   const phone=document.createElement('input');phone.id=label.htmlFor;phone.type='tel';phone.inputMode='tel';phone.maxLength=25;phone.placeholder='55 + DDD + número';phone.style.cssText='box-sizing:border-box;display:block;width:100%;min-width:0;margin:6px 0 14px;padding:12px;border:1px solid #b9cbd9;border-radius:5px;font-size:16px';
-   const send=document.createElement('button');send.type='button';send.className='button';send.textContent='Enviar teste para este número';send.style.cssText='background:#11865f;color:white;border:0;border-radius:5px;padding:12px;white-space:normal;height:auto;cursor:pointer';
+   const help=document.createElement('p');help.textContent='Envia uma mensagem de teste usando o servidor e a inst\xe2ncia j\xe1 gravados. Use seu pr\xf3prio n\xfamero ou de algu\xe9m que concordou com o teste.';help.style.cssText='line-height:1.5;margin:12px 0';
+   const label=document.createElement('label');label.htmlFor='evolution-server-test-phone';label.textContent='N\xfamero de teste';label.style.display='block';
+   const phone=document.createElement('input');phone.id=label.htmlFor;phone.type='tel';phone.inputMode='tel';phone.maxLength=25;phone.placeholder='55 + DDD + n\xfamero';phone.style.cssText='box-sizing:border-box;display:block;width:100%;min-width:0;margin:6px 0 14px;padding:12px;border:1px solid #b9cbd9;border-radius:5px;font-size:16px';
+   const send=document.createElement('button');send.type='button';send.className='button';send.textContent='Enviar teste para este n\xfamero';send.style.cssText='background:#11865f;color:white;border:0;border-radius:5px;padding:12px;white-space:normal;height:auto;cursor:pointer';
    const result=document.createElement('p');result.setAttribute('role','status');result.style.cssText='margin-top:12px;line-height:1.5;overflow-wrap:anywhere';
    card.append(heading,help,label,phone,send,result);
    const nativeForm=host.closest('form');if(nativeForm)nativeForm.insertAdjacentElement('afterend',card);else host.parentElement.append(card);
    const endpoint='/admin/addons/evolution/server-test.php';
    send.onclick=async()=>{
     if(send.disabled)return;
-    if(!phone.value.trim()){result.textContent='Informe o número de teste com DDD.';phone.focus();return;}
+    if(!phone.value.trim()){result.textContent='Informe o n\xfamero de teste com DDD.';phone.focus();return;}
     send.disabled=true;result.textContent='Enviando teste...';
-    async function request(url,options){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options});let data;try{data=await response.json();}catch{throw Error('Sessão expirada ou resposta inválida. Entre novamente no MK-AUTH.');}if(!response.ok)throw Error(data.error||'Falha no teste.');return data;}
+    async function request(url,options){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options});let data;try{data=await response.json();}catch{throw Error('Sess\xe3o expirada ou resposta inv\xe1lida. Entre novamente no MK-AUTH.');}if(!response.ok)throw Error(data.error||'Falha no teste.');return data;}
     try{const challenge=await request(endpoint+'?csrf=1');const data=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({phone:phone.value,csrf:challenge.csrf})});result.textContent=data.message||data.error;}
     catch(error){result.textContent=error.message+' Confira o WhatsApp antes de repetir.';}finally{send.disabled=false;}
    };
