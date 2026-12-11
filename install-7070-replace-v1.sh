@@ -145,13 +145,13 @@ trap 'exit 143' TERM
 if [ "$UNINSTALL_REQUESTED" = 1 ]; then
   UNINSTALL_STAGE=$(mktemp -d /run/evolution-uninstall.XXXXXX)
   trap 'rm -f "$UNINSTALL_STAGE/evolution-uninstall.py" "$UNINSTALL_STAGE/evolution-reinstall.py" "$UNINSTALL_STAGE/evolution-retire-v1.py"; rmdir "$UNINSTALL_STAGE" 2>/dev/null || true; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-uninstall.py" -o "$UNINSTALL_STAGE/evolution-uninstall.py"
-  printf '%s  %s\n' 'b898044e112bd04bc58d1600c862a8193110885a5ca3a2195aaa5a5728ae9c0d' "$UNINSTALL_STAGE/evolution-uninstall.py" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/adacb629bb1cfc5a47f0fa7f5f3e61b48b6e78a6/evolution-uninstall.py" -o "$UNINSTALL_STAGE/evolution-uninstall.py"
+  printf '%s  %s\n' 'ae9107587fdd4130e96f83609439c47e15da9bb57333c607d759913a5ff3f401' "$UNINSTALL_STAGE/evolution-uninstall.py" | sha256sum -c - >/dev/null
   curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-reinstall.py" -o "$UNINSTALL_STAGE/evolution-reinstall.py"
   printf '%s  %s\n' '46056f9725e1d1bf071569f8870dda4c5f759ef92b285d6f885a17f1f8f1efe0' "$UNINSTALL_STAGE/evolution-reinstall.py" | sha256sum -c - >/dev/null
   curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-retire-v1.py" -o "$UNINSTALL_STAGE/evolution-retire-v1.py"
   printf '%s  %s\n' 'b69a87a4c1e56ccb08942949b43260eb5896277b9ca04f539f7e267d1b512b82' "$UNINSTALL_STAGE/evolution-retire-v1.py" | sha256sum -c - >/dev/null
-  python3 "$UNINSTALL_STAGE/evolution-uninstall.py" --apply
+  PYTHONDONTWRITEBYTECODE=1 python3 "$UNINSTALL_STAGE/evolution-uninstall.py" --apply
   exit 0
 fi
 # EXPLICIT-UNINSTALL-END
