@@ -24,7 +24,11 @@ const assert=require('assert/strict');
  const testCsrf=await testPage.locator('input[name=csrf]').inputValue();
  let denied=await testPage.request.post('http://127.0.0.1/admin/addons/evolution/server-test.php',{form:{csrf:'wrong',phone:'5511999999999'}});assert.equal(denied.status(),403);
  denied=await testPage.request.post('http://127.0.0.1/admin/addons/evolution/server-test.php',{form:{csrf:testCsrf,phone:'invalid'}});assert.equal(denied.status(),400);
- await testPage.getByLabel('Seu numero de teste').fill('5511999999999');await testPage.getByRole('button',{name:'Enviar mensagem de teste'}).click();await testPage.getByText('Teste aceito pela API.',{exact:false}).waitFor();
+ await testPage.goto('http://127.0.0.1/admin/conf_zap_serv.hhvm');await testPage.setViewportSize({width:400,height:800});
+ assert.equal(await testPage.locator('#evolution-server-test-link').count(),0);
+ assert.equal(await testPage.locator('#evolution-server-test-card').evaluate(el=>!!el.closest('form')),false);
+ await testPage.getByLabel('Número de teste',{exact:true}).fill('11999999999');await testPage.getByRole('button',{name:'Enviar teste para este número'}).click();await testPage.getByText('Teste aceito pela API.',{exact:false}).waitFor();
+ assert.ok(testPage.url().endsWith('/admin/conf_zap_serv.hhvm'));assert.ok(await testPage.locator('#evolution-server-test-card').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
  denied=await testPage.request.post('http://127.0.0.1/admin/addons/evolution/server-test.php',{form:{csrf:testCsrf,phone:'5511999999999'}});assert.equal(denied.status(),429);await testPage.close();
  console.log('PASS saved-server text test with native session, CSRF, phone validation and cooldown');
 
