@@ -123,9 +123,40 @@ function recibo_discard_pending($db,$scope='all') {
     $lock=$db->query("SELECT GET_LOCK('vpscloud_recibo_evolution',0) AS acquired");
     if(!$lock || (int)$lock->fetch_assoc()['acquired']!==1) throw new Exception('Ha um envio em andamento. Aguarde e tente novamente.');
     try {
+        if(is_file(RECIBO_DATA.'/replay-24h.json') && !unlink(RECIBO_DATA.'/replay-24h.json'))throw new Exception('Nao foi possivel cancelar a recuperacao.');
         if(!$db->query('UPDATE brl_pago SET envio=4 WHERE '.$where)) throw new Exception('Nao foi possivel descartar os pendentes.');
         return $db->affected_rows;
     } finally { $db->query("SELECT RELEASE_LOCK('vpscloud_recibo_evolution')"); }
+}
+function recibo_replay24_snapshot($db) {
+    $q=$db->query("SELECT UNIX_TIMESTAMP(NOW()) AS until_time");if(!$q)throw new Exception('Fila indisponivel.');
+    $until=(int)$q->fetch_assoc()['until_time'];$from=$until-86400;
+    $q=$db->query("SELECT id FROM brl_pago WHERE envio IN (0,3,4) AND datapag >= FROM_UNIXTIME($from) AND datapag <= FROM_UNIXTIME($until) ORDER BY id LIMIT 1001");
+    if(!$q)throw new Exception('Fila indisponivel.');$ids=array();while($row=$q->fetch_assoc())$ids[]=(int)$row['id'];
+    if(count($ids)>1000)throw new Exception('Mais de 1000 recibos no periodo; revise a fila antes de recuperar.');
+    return array('from'=>$from,'until'=>$until,'ids'=>$ids);
+}
+function recibo_replay24_where($job) {
+    $ids=array_values(array_filter(array_map('intval',$job['ids'] ?? array()),function($id){return $id>0;}));
+    $from=(int)($job['from'] ?? 0);$until=(int)($job['until'] ?? 0);
+    if(!$from || $until-$from!==86400 || count($ids)>1000)throw new Exception('Recuperacao invalida. Limpe a fila para cancelar.');
+    return 'p.envio IN (0,3,4) AND p.datapag >= FROM_UNIXTIME('.$from.') AND p.datapag <= FROM_UNIXTIME('.$until.') AND p.id IN ('.($ids?implode(',',$ids):'0').')';
+}
+function recibo_replay24_write($job) {
+    $path=RECIBO_DATA.'/replay-24h.json';
+    if(!$job['ids']){if(is_file($path) && !unlink($path))throw new Exception('Nao foi possivel concluir a recuperacao.');return;}
+    $temp=$path.'.tmp';if(file_put_contents($temp,json_encode($job),LOCK_EX)===false)throw new Exception('Nao foi possivel salvar a recuperacao.');
+    @chmod($temp,0660);if(!rename($temp,$path))throw new Exception('Nao foi possivel salvar a recuperacao.');
+}
+function recibo_replay24_start($db,$job) {
+    recibo_replay24_where($job);
+    $lock=$db->query("SELECT GET_LOCK('vpscloud_recibo_evolution',0) AS acquired");
+    if(!$lock || (int)$lock->fetch_assoc()['acquired']!==1)throw new Exception('Ha um envio em andamento. Tente novamente.');
+    try {
+        if(is_file(RECIBO_DATA.'/replay-24h.json'))throw new Exception('Ja existe uma recuperacao em andamento.');
+        if(!$job['ids'])return 0;
+        recibo_replay24_write($job);return count($job['ids']);
+    }finally{$db->query("SELECT RELEASE_LOCK('vpscloud_recibo_evolution')");}
 }
 function recibo_run($db,$manual=false,$limit=1,$retroDays=0,$targetId=0) {
     if($retroDays && !$manual)throw new Exception('Retroativo exige envio manual individual.');
@@ -143,8 +174,10 @@ function recibo_run($db,$manual=false,$limit=1,$retroDays=0,$targetId=0) {
         if ($health['http']!==200 || empty($health['body']['instance']['state']) || $health['body']['instance']['state']!=='open') {
             recibo_log(0,'PAUSED_INSTANCE_NOT_OPEN'); return array('status'=>'paused','sent'=>0,'message'=>'Instancia desconectada ou API indisponivel. Nenhum recibo enviado.');
         }
+        $job=null;$jobPath=RECIBO_DATA.'/replay-24h.json';
+        if(!$retroDays && is_file($jobPath)){$job=json_decode(file_get_contents($jobPath),true);if(!is_array($job))throw new Exception('Recuperacao invalida.');$where=recibo_replay24_where($job);}
         // Resume only today's payments. Keep historical records, never release a backlog.
-        if(!$retroDays){
+        if(!$retroDays && $job===null){
             if(!$db->query('UPDATE brl_pago SET envio=4 WHERE '.recibo_discard_where('before_today')))throw new Exception('Nao foi possivel proteger a retomada. Nenhum envio executado.');
             if($db->affected_rows)recibo_log(0,'EXPIRED_OLDER_PENDING COUNT='.$db->affected_rows);
         }
@@ -154,7 +187,9 @@ function recibo_run($db,$manual=false,$limit=1,$retroDays=0,$targetId=0) {
         $start=time();$sent=0;$review=0;$failed=0;
         while ($row=$rows->fetch_assoc()) {
             if (time()-$start>=40) break;
-            $id=(int)$row['id'];$phone=recibo_phone($row['celular']?:'');
+            $id=(int)$row['id'];
+            if($job!==null){$job['ids']=array_values(array_diff($job['ids'],array($id)));recibo_replay24_write($job);}
+            $phone=recibo_phone($row['celular']?:'');
             if (!$phone || $row['zap']==='nao' || $row['cli_ativado']==='n' || !$row['nome']) {
                 $db->query("UPDATE brl_pago SET envio=3 WHERE id=$id AND ".str_replace('p.','',$where));recibo_log($id,'SKIPPED_CONTACT_OR_PREFERENCE');$failed++;continue;
             }
@@ -169,6 +204,7 @@ function recibo_run($db,$manual=false,$limit=1,$retroDays=0,$targetId=0) {
             recibo_log($id,'STATUS='.$status.' HTTP='.$r['http'].' CURL='.$r['error']);
             if ($status===1) $sent++; elseif ($status===2) $review++; else $failed++;
         }
+        if($job!==null && $rows->num_rows===0)recibo_replay24_write(array('ids'=>array()));
         return array('status'=>'done','sent'=>$sent,'review'=>$review,'failed'=>$failed,'message'=>"Aceitos pela API: $sent. Revisao: $review. Falhas: $failed. Confirme a entrega no destinatario.");
     } finally { $db->query("SELECT RELEASE_LOCK('vpscloud_recibo_evolution')"); }
 }

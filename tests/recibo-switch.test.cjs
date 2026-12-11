@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../addon/Recibo_Evolution/index.php'),'utf8');
-const start=source.indexOf("document.getElementById('toggleReceipts').onchange="),end=source.indexOf("document.getElementById('importNative').onclick",start);
+const start=source.indexOf("document.getElementById('toggleReceipts').onchange="),end=source.indexOf("document.getElementById('preview').onclick",start);
 assert(start>0&&end>start);const control={dataset:{enabled:'1'},checked:false,attributes:{},setAttribute(k,v){this.attributes[k]=v}},nodes={toggleReceipts:control,receiptSwitchLabel:{},receiptMasterStatus:{}};
 let calls=0,fail=false,consent=true,lastValue;
 const context={document:{getElementById:k=>nodes[k]},confirm:()=>consent,payload:()=>new Map(),request:async d=>{calls++;lastValue=d.get('enabled');if(fail)throw Error('simulated save failure');return {enabled:lastValue==='1'}}};

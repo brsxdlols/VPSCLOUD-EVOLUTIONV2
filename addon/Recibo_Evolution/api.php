@@ -53,6 +53,18 @@ try {
         $status=recibo_outcome($out);
         recibo_json(array('message'=>$status===1?'Teste aceito pela API. Confira no numero informado. A fila de recibos nao foi alterada.':($status===2?'Resultado incerto. Confira o numero de teste antes de repetir. A fila nao foi alterada.':'Teste recusado pela API. Confira a conexao. A fila nao foi alterada.')));
     }
+    if ($action==='preview_replay24') {
+        $db=recibo_db();try{$job=recibo_replay24_snapshot($db);}finally{$db->close();}
+        $ticket=bin2hex(random_bytes(24));$_SESSION['recibo_replay24']=array('ticket'=>$ticket,'job'=>$job,'expires'=>time()+300);
+        recibo_json(array('count'=>count($job['ids']),'ticket'=>$ticket));
+    }
+    if ($action==='start_replay24') {
+        $plan=$_SESSION['recibo_replay24'] ?? array();
+        if(($plan['expires'] ?? 0)<time() || !is_string($_POST['ticket'] ?? null) || !hash_equals($plan['ticket'] ?? '',$_POST['ticket']) || ($_POST['confirm'] ?? '')!=='RECUPERAR_24H')throw new Exception('Consulte e confirme novamente a recuperacao.');
+        $db=recibo_db();try{$count=recibo_replay24_start($db,$plan['job']);}finally{$db->close();}
+        unset($_SESSION['recibo_replay24']);$s=recibo_settings();
+        recibo_json(array('message'=>$count.' recibos preparados. '.($s['receipts_enabled']?'Serao enviados um por vez, no intervalo configurado.':'Ative os envios para iniciar.')));
+    }
     if ($action==='list_retro') {
         $db=recibo_db();try{$rows=recibo_retro_list($db,$_POST['days'] ?? 0);}finally{$db->close();}
         recibo_json(array('message'=>'Selecione um registro para enviar individualmente. Ja aceitos pela API e envios em revisao ficam excluidos.','rows'=>$rows));
