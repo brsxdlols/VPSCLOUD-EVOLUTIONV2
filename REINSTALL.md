@@ -1,6 +1,6 @@
 # Reinstalar o conjunto Evolution
 
-O comando normal continua atualizando a instalacao existente e preservando os pareamentos quando a API ja esta atualizada.
+Um unico instalador identifica o estado: V1 identificada e retirada com backup antes de instalar V2; sem Evolution, faz instalacao nova; com V2, apresenta Atualizar, Reinstalar tudo ou Cancelar. Atualizar preserva os pareamentos quando a API ja esta atualizada.
 
 Para reinstalar API/Manager, PostgreSQL, Redis, monitor, addon web e Recibo Evolution do zero:
 
@@ -8,10 +8,10 @@ Para reinstalar API/Manager, PostgreSQL, Redis, monitor, addon web e Recibo Evol
 curl -fsSL --retry 3 -H 'Cache-Control: no-cache' \
   https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/main/install-7070-replace-v1.sh \
   -o /root/install-evolution-v2-7070.sh &&
-EVOLUTION_MODE=reinstall sh /root/install-evolution-v2-7070.sh
+sh /root/install-evolution-v2-7070.sh
 ```
 
-O instalador valida o conjunto local, apresenta o plano, prepara as imagens e pede para digitar **REINSTALAR**. Enter cancela sem parar os containers atuais. Nao use esse modo na origem se deseja preservar a conexao dela.
+Na V2 existente, escolha **2 — Reinstalar todo o conjunto Evolution**. O instalador valida o conjunto local, apresenta o plano, prepara as imagens e pede para digitar **REINSTALAR**. Enter cancela sem parar os containers atuais. Nao use esse modo na origem se deseja preservar a conexao dela.
 
 Ao confirmar:
 
@@ -28,6 +28,6 @@ O backup fica fora da instalacao ativa. Nao inicie os containers antigos em rede
 
 Depois de uma instalacao/atualizacao bem-sucedida, o instalador registra hashes do UUID da VM e do MAC. Na proxima execucao, mudanca desses identificadores apresenta a opcao de reinstalacao e exige confirmacao. Trocar somente IP nao provoca reinstalacao.
 
-Essa verificacao ocorre ao executar o instalador: nao e um reset automatico no primeiro boot. Instalacoes antigas sem referencia nao podem ser classificadas com certeza; nelas, use o modo explicito acima. Se o hipervisor copiar tambem UUID e MAC, a comparacao nao distingue a copia. Nunca exclui dados apenas porque um identificador mudou.
+Essa verificacao ocorre ao executar o instalador: nao e um reset automatico no primeiro boot. Instalacoes antigas sem referencia nao podem ser classificadas com certeza; nelas, escolha Reinstalar no menu se forem clones. Para automacao, o mesmo instalador aceita `EVOLUTION_MODE=reinstall` e ainda exige confirmacao; `EVOLUTION_MODE=update` executa somente atualizacao. Se o hipervisor copiar tambem UUID e MAC, a comparacao nao distingue a copia. Nunca exclui dados apenas porque um identificador mudou.
 
 Layouts Docker, volumes compartilhados, bancos remotos ou conexao nativa nao reconhecida exigem revisao; a preparacao e bloqueada antes de parar os containers.

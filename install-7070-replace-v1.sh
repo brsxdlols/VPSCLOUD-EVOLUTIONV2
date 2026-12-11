@@ -40,17 +40,25 @@ done
 [ "$(id -u)" = 0 ] || { echo "ERRO: execute como root."; exit 1; }
 # REINSTALL-IDENTITY-BEGIN
 REINSTALL_HELPER=/usr/local/sbin/evolution-reinstall.py
+REINSTALL_HELPER_READY=0
+ensure_reinstall_helper() {
+  [ "$REINSTALL_HELPER_READY" != 1 ] || return 0
 REINSTALL_STAGE=$(mktemp /usr/local/sbin/evolution-reinstall.tmp.XXXXXX)
 if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-reinstall.py" -o "$REINSTALL_STAGE" ||
    ! printf '%s  %s\n' '46056f9725e1d1bf071569f8870dda4c5f759ef92b285d6f885a17f1f8f1efe0' "$REINSTALL_STAGE" | sha256sum -c - >/dev/null 2>&1; then
   rm -f "$REINSTALL_STAGE"; echo 'ERRO: auxiliar de reinstalacao nao validou; nenhum container foi alterado.'; exit 1
 fi
 chmod 700 "$REINSTALL_STAGE"; mv -f "$REINSTALL_STAGE" "$REINSTALL_HELPER"
+  REINSTALL_HELPER_READY=1
+}
 REINSTALL_REQUESTED=0
 [ "${EVOLUTION_MODE:-apply}" != reinstall ] || REINSTALL_REQUESTED=1
-if python3 "$REINSTALL_HELPER" --identity-check; then :; else
-  IDENTITY_STATUS=$?
-  if [ "$IDENTITY_STATUS" = 42 ]; then REINSTALL_REQUESTED=1; else exit "$IDENTITY_STATUS"; fi
+if [ -f "$PROJECT_DIR/installation-identity.json" ]; then
+  if [ ! -f "$REINSTALL_HELPER" ]; then echo 'ERRO: referencia de identidade presente, mas auxiliar ausente. Revise antes de continuar.'; exit 1; fi
+  if python3 "$REINSTALL_HELPER" --identity-check; then :; else
+    IDENTITY_STATUS=$?
+    if [ "$IDENTITY_STATUS" = 42 ]; then REINSTALL_REQUESTED=1; else exit "$IDENTITY_STATUS"; fi
+  fi
 fi
 # REINSTALL-IDENTITY-END
 # DOCKER-PREFLIGHT-BEGIN
@@ -83,6 +91,22 @@ DOCKER_PREFLIGHT
 # DOCKER-PREFLIGHT-END
 case "$API_PORT" in ''|*[!0-9]*) echo "ERRO: porta invalida."; exit 1 ;; esac
 [ "$API_PORT" -ge 1 ] && [ "$API_PORT" -le 65535 ] || exit 1
+# V2-ACTION-MENU-BEGIN
+if [ "${EVOLUTION_MODE:-apply}" = apply ] && [ "$REINSTALL_REQUESTED" = 0 ] && docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then
+  echo 'Evolution V2 encontrada. Escolha a acao:'
+  echo '  1) Atualizar versao e componentes do instalador (preserva dados e sessoes quando ja atualizada)'
+  echo '  2) Reinstalar todo o conjunto Evolution (bancos/configuracoes novos; novo QR necessario)'
+  echo '  0) Cancelar'
+  printf 'Opcao [1]: '
+  V2_ACTION=''; read -r V2_ACTION || true
+  case "${V2_ACTION:-1}" in
+    1) echo 'Atualizacao selecionada.' ;;
+    2) REINSTALL_REQUESTED=1 ;;
+    0) echo 'Cancelado. Instalacao atual preservada.'; exit 0 ;;
+    *) echo 'Opcao invalida. Nenhuma alteracao aplicada.'; exit 1 ;;
+  esac
+fi
+# V2-ACTION-MENU-END
 LOCK_DIR=/run/lock/vpscloud-evolution-install.lock
 mkdir "$LOCK_DIR" 2>/dev/null || { echo "ERRO: instalador em execucao ou lock pendente: $LOCK_DIR"; exit 1; }
 trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
@@ -90,6 +114,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 # EXPLICIT-REINSTALL-BEGIN
 if [ "$REINSTALL_REQUESTED" = 1 ]; then
+  ensure_reinstall_helper
   PLAN=$(mktemp /run/evolution-reinstall-plan.XXXXXX)
   python3 "$REINSTALL_HELPER" --plan "$PLAN" || { rm -f "$PLAN"; exit 1; }
   echo "Preparando imagens antes de parar a instalacao atual..."
@@ -530,6 +555,7 @@ patch_existing_v2() {
   for dependency in "$PG_CONTAINER" "$REDIS_CONTAINER"; do
     [ "$(docker inspect --format '{{.State.Running}}' "$dependency")" = true ] || { echo "ERRO: dependencia parada ou ausente."; exit 1; }
   done
+  ensure_reinstall_helper
   API_VERSION_BEFORE="$(docker exec "$API_CONTAINER" node -p "String(require('/evolution/package.json').version).replace(/^v/,'')")"
   choose_api_key "$(env_value AUTHENTICATION_API_KEY)"
   docker update --restart=always "$API_CONTAINER" "$PG_CONTAINER" "$REDIS_CONTAINER" >/dev/null
@@ -583,6 +609,7 @@ patch_existing_v2() {
   if [ "$CHANGED" -eq 0 ]; then echo "Evolution V2 ja estava totalmente corrigida. Nenhuma alteracao necessaria."; else echo "PATCH concluido e validado com sucesso."; fi
   install_log_rotation
   install_mkauth_recibo_log_rotation
+  ensure_reinstall_helper
   install_session_helpers
   /usr/local/sbin/evolution-install-monitor --prepare-only
   upgrade_existing_api
@@ -625,6 +652,7 @@ for existing in "$PG_CONTAINER" "$REDIS_CONTAINER"; do
   fi
 done
 
+ensure_reinstall_helper
 create_env
 API_KEY="$(env_value AUTHENTICATION_API_KEY)"
 if [ -z "$API_KEY" ]; then
