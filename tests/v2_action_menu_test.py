@@ -12,6 +12,8 @@ class ActionMenuTests(unittest.TestCase):
  def test_cancel_and_invalid_do_not_continue(self):
   for choice,code in [('0',0),('invalid',1)]:
    r=self.run_menu(choice);self.assertEqual(r.returncode,code);self.assertNotIn('RESULT:',r.stdout)
+ def test_detected_v2_is_explicit_and_pipe_output_has_no_ansi(self):
+  r=self.run_menu('1');self.assertIn('CENARIO DETECTADO: Evolution V2',r.stdout);self.assertNotIn('\x1b',r.stdout)
  def test_default_is_safe_update(self):self.assertIn('RESULT:0',self.run_menu('').stdout)
  def test_fresh_v1_and_explicit_modes_do_not_prompt(self):
   for kw in [{'exists':False},{'mode':'web-addon'},{'mode':'update'},{'mode':'reinstall'},{'changed':True}]:self.assertNotIn('Opcao [1]',self.run_menu('',**kw).stdout)

@@ -97,10 +97,26 @@ DOCKER_PREFLIGHT
 case "$API_PORT" in ''|*[!0-9]*) echo "ERRO: porta invalida."; exit 1 ;; esac
 [ "$API_PORT" -ge 1 ] && [ "$API_PORT" -le 65535 ] || exit 1
 # V2-ACTION-MENU-BEGIN
+# ANSI only for interactive terminals; logs and NO_COLOR remain plain text.
+scenario_line() {
+  if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${NO_COLOR:-}" ]; then
+    printf '\033[%sm%s\033[0m\n' "$1" "$2"
+  else printf '%s\n' "$2"; fi
+}
+if docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then
+  scenario_line '1;36' 'CENARIO DETECTADO: Evolution V2 ja instalada.'
+  if [ "$REINSTALL_REQUESTED" = 1 ]; then
+    scenario_line '1;33' 'Reinstalacao solicitada ou identidade da maquina alterada. A confirmacao REINSTALAR sera exigida.'
+  fi
+elif docker container inspect evolution_api >/dev/null 2>&1; then
+  scenario_line '1;33' 'CENARIO DETECTADO: Evolution V1 encontrada. Sera validada e substituida pela V2 com backup.'
+else
+  scenario_line '1;36' 'CENARIO DETECTADO: nenhuma API Evolution com nome padrao encontrada. Verificando se a instalacao nova e segura.'
+fi
 if [ "${EVOLUTION_MODE:-apply}" = apply ] && [ "$REINSTALL_REQUESTED" = 0 ] && docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then
-  echo 'Evolution V2 encontrada. Escolha a acao:'
-  echo '  1) Atualizar versao e componentes do instalador (preserva dados e sessoes quando ja atualizada)'
-  echo '  2) Reinstalar todo o conjunto Evolution (bancos/configuracoes novos; novo QR necessario)'
+  echo 'Escolha a acao para esta instalacao V2:'
+  scenario_line '32' '  1) Atualizar versao e componentes do instalador (preserva dados e sessoes quando ja atualizada)'
+  scenario_line '1;31' '  2) Reinstalar todo o conjunto Evolution (bancos/configuracoes novos; novo QR necessario)'
   echo '  0) Cancelar'
   printf 'Opcao [1]: '
   V2_ACTION=''; read -r V2_ACTION || true
