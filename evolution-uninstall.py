@@ -58,7 +58,10 @@ def main():
  r=load('evolution-reinstall');v1=load('evolution-retire-v1')
  with open('/run/lock/vpscloud-evolution-session.lock','a') as lock:
   fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-  plan=inventory(r,v1);db=r.native_credentials();native=r.native(db)
+  plan=inventory(r,v1);db=r.native_credentials()
+  local=r.hardware()['address']
+  if db.get('name')!='mkradius' or str(db.get('host','')).split(':')[0] not in ('localhost','127.0.0.1',local):raise ValueError('Banco nativo deve ser local; um clone nao pode alterar o banco da origem.')
+  native=r.native(db)
   print('DESINSTALACAO COMPLETA LOCAL: V1/V2, containers ativos e backups, volumes/sessoes, addons, monitor e arquivos privados de backup.')
   print('Containers: %d; volumes: %d. Nenhum logout sera enviado ao WhatsApp.'%(len(plan['containers']),len(plan['volumes'])))
   print('Clientes, titulos, pagamentos e tabelas do MK-AUTH serao preservados. Imagens compartilhadas serao preservadas.')
