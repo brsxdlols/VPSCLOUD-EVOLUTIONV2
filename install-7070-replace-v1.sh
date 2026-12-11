@@ -441,19 +441,22 @@ wait_postgres_redis() {
 
 wait_api() {
   i=0
+  CURL_STATUS=0
+  echo 'Aguardando inicializacao da API...'
   while [ "$i" -lt 90 ]; do
-    CODE="$(
-      curl -sS -o /tmp/evolution-v2-health.out -w '%{http_code}' \
-        -H "apikey: $API_KEY" \
-        "http://127.0.0.1:${API_PORT}/instance/fetchInstances" || true
-    )"
-    if [ "$CODE" = "200" ]; then
+    CURL_STATUS=0
+    CODE=$(curl -sS --connect-timeout 2 --max-time 5 -o /dev/null -w '%{http_code}' \
+      -H "apikey: $API_KEY" \
+      "http://127.0.0.1:${API_PORT}/instance/fetchInstances" 2>/dev/null) || CURL_STATUS=$?
+    if [ "$CODE" = "200" ] && [ "$CURL_STATUS" = 0 ]; then
+      echo 'API pronta (HTTP 200).'
       return
     fi
     i=$((i + 1))
+    if [ $((i % 15)) = 0 ]; then echo 'Aguardando inicializacao da API...'; fi
     sleep 2
   done
-  echo "ERRO: Evolution API nao respondeu HTTP 200. Consulte logs localmente, pois podem conter dados sensiveis."
+  echo "ERRO: Evolution API nao respondeu dentro do prazo (HTTP ${CODE:-000}; curl $CURL_STATUS). Consulte logs localmente, pois podem conter dados sensiveis."
   exit 1
 }
 
