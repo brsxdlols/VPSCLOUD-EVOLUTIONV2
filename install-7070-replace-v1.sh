@@ -44,8 +44,8 @@ REINSTALL_HELPER_READY=0
 ensure_reinstall_helper() {
   [ "$REINSTALL_HELPER_READY" != 1 ] || return 0
 REINSTALL_STAGE=$(mktemp /usr/local/sbin/evolution-reinstall.tmp.XXXXXX)
-if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-reinstall.py" -o "$REINSTALL_STAGE" ||
-   ! printf '%s  %s\n' '46056f9725e1d1bf071569f8870dda4c5f759ef92b285d6f885a17f1f8f1efe0' "$REINSTALL_STAGE" | sha256sum -c - >/dev/null 2>&1; then
+if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79d0fa61302411556b3be80ba11359415adc210e/evolution-reinstall.py" -o "$REINSTALL_STAGE" ||
+   ! printf '%s  %s\n' '5b06ade5588616c5f3b309c214e3e79f7fe17bcc7b49078858165e063e83361b' "$REINSTALL_STAGE" | sha256sum -c - >/dev/null 2>&1; then
   rm -f "$REINSTALL_STAGE"; echo 'ERRO: auxiliar de reinstalacao nao validou; nenhum container foi alterado.'; exit 1
 fi
 chmod 700 "$REINSTALL_STAGE"; mv -f "$REINSTALL_STAGE" "$REINSTALL_HELPER"
@@ -145,10 +145,10 @@ trap 'exit 143' TERM
 if [ "$UNINSTALL_REQUESTED" = 1 ]; then
   UNINSTALL_STAGE=$(mktemp -d /run/evolution-uninstall.XXXXXX)
   trap 'rm -f "$UNINSTALL_STAGE/evolution-uninstall.py" "$UNINSTALL_STAGE/evolution-reinstall.py" "$UNINSTALL_STAGE/evolution-retire-v1.py"; rmdir "$UNINSTALL_STAGE" 2>/dev/null || true; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/adacb629bb1cfc5a47f0fa7f5f3e61b48b6e78a6/evolution-uninstall.py" -o "$UNINSTALL_STAGE/evolution-uninstall.py"
-  printf '%s  %s\n' 'ae9107587fdd4130e96f83609439c47e15da9bb57333c607d759913a5ff3f401' "$UNINSTALL_STAGE/evolution-uninstall.py" | sha256sum -c - >/dev/null
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-reinstall.py" -o "$UNINSTALL_STAGE/evolution-reinstall.py"
-  printf '%s  %s\n' '46056f9725e1d1bf071569f8870dda4c5f759ef92b285d6f885a17f1f8f1efe0' "$UNINSTALL_STAGE/evolution-reinstall.py" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79d0fa61302411556b3be80ba11359415adc210e/evolution-uninstall.py" -o "$UNINSTALL_STAGE/evolution-uninstall.py"
+  printf '%s  %s\n' '904cb9bdaab2378f7e58643c8e49868a5988f2de5efb0cf5e2b9e647058a66c2' "$UNINSTALL_STAGE/evolution-uninstall.py" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79d0fa61302411556b3be80ba11359415adc210e/evolution-reinstall.py" -o "$UNINSTALL_STAGE/evolution-reinstall.py"
+  printf '%s  %s\n' '5b06ade5588616c5f3b309c214e3e79f7fe17bcc7b49078858165e063e83361b' "$UNINSTALL_STAGE/evolution-reinstall.py" | sha256sum -c - >/dev/null
   curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-retire-v1.py" -o "$UNINSTALL_STAGE/evolution-retire-v1.py"
   printf '%s  %s\n' 'b69a87a4c1e56ccb08942949b43260eb5896277b9ca04f539f7e267d1b512b82' "$UNINSTALL_STAGE/evolution-retire-v1.py" | sha256sum -c - >/dev/null
   PYTHONDONTWRITEBYTECODE=1 python3 "$UNINSTALL_STAGE/evolution-uninstall.py" --apply
@@ -306,18 +306,38 @@ printf '%s  %s\n' '3e072d9ac3c9385434be22040105f45e086a7bcac44620dad4053db16fc82
 
 # IMAGE-ARCHIVE-CLEANUP-BEGIN
 cleanup_image_archives() {
-  EVOLUTION_CLEANUP_PROJECT="$PROJECT_DIR" python3 - <<'IMAGE_ARCHIVE_CLEANUP'
-import os, re, shutil
+  CLEANUP_STAGE=$(mktemp /usr/local/sbin/evolution-image-cleanup.tmp.XXXXXX)
+  cat > "$CLEANUP_STAGE" <<'IMAGE_ARCHIVE_CLEANUP'
+#!/usr/bin/env python3
+import os,re,shutil,runpy,subprocess,urllib.request,urllib.error
 from pathlib import Path
-project=Path(os.environ['EVOLUTION_CLEANUP_PROJECT'])
+project=Path(os.environ.get('EVOLUTION_CLEANUP_PROJECT','/opt/vpscloud-evolution-v2'))
 root=project/'backups'
 lock=Path('/run/lock/vpscloud-evolution-session.lock')
-if root.is_symlink() or not root.is_dir():raise SystemExit(0)
-try:lock.mkdir()
-except FileExistsError:
-    print('INFO: limpeza de imagens adiada; operacao de sessao em andamento.')
+if project.resolve()!=project or project.is_symlink() or root.is_symlink() or not root.is_dir():raise SystemExit(0)
+helper=os.environ.get('EVOLUTION_SESSION_HELPER','/usr/local/sbin/evolution-reinstall.py')
+guard=runpy.run_path(helper)['session_lock'](lock)
+try:guard.__enter__()
+except ValueError as error:
+    print('INFO: limpeza de imagens adiada: '+str(error)+' Nova tentativa automatica em ate 5 minutos.')
     raise SystemExit(0)
 try:
+    if os.environ.get('EVOLUTION_CLEANUP_VERIFIED')!='1':
+        try:
+            state=subprocess.check_output(['docker','inspect','--format','{{.State.Running}}','evolution_v2_api','evolution_v2_postgres','evolution_v2_redis'],stderr=subprocess.DEVNULL,timeout=10).decode().split()
+            if state!=['true','true','true']:raise ValueError('API ou dependencias paradas')
+            # The container listens on 8080; the host publishes EVOLUTION_PORT (default 7070).
+            import json
+            info=json.loads(subprocess.check_output(['docker','inspect','evolution_v2_api'],stderr=subprocess.DEVNULL,timeout=10))[0]
+            ports=info['NetworkSettings']['Ports']['8080/tcp'];port=int(ports[0]['HostPort'])
+            if not 1<=port<=65535:raise ValueError('porta invalida')
+            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            for endpoint in ('/','/manager/'):
+                with opener.open('http://127.0.0.1:'+str(port)+endpoint,timeout=5) as response:
+                    if response.status!=200:raise ValueError('API/painel ainda indisponiveis')
+        except Exception:
+            print('INFO: limpeza de imagens aguardando API e painel saudaveis. Nova tentativa em ate 5 minutos.')
+            raise SystemExit(0)
     removed=0
     for folder in root.iterdir():
         if folder.is_symlink() or not folder.is_dir() or not re.fullmatch(r'session-\d{8}-\d{6}-\d+',folder.name):continue
@@ -339,8 +359,17 @@ try:
         removed+=image.stat().st_size
         image.unlink()
     print('Imagens de backup removidas apos validacao: %.2f GiB. Backups dos dados preservados.'%(removed/1024**3))
-finally:lock.rmdir()
+finally:guard.__exit__(None,None,None)
 IMAGE_ARCHIVE_CLEANUP
+  chmod 700 "$CLEANUP_STAGE"
+  mv -f "$CLEANUP_STAGE" /usr/local/sbin/evolution-image-cleanup.py
+  cat > /etc/cron.d/vpscloud-evolution-image-cleanup <<'IMAGE_CLEANUP_CRON'
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/5 * * * * root /usr/bin/python3 /usr/local/sbin/evolution-image-cleanup.py >> /var/log/vpscloud-evolution-cleanup.log 2>&1
+IMAGE_CLEANUP_CRON
+  chmod 644 /etc/cron.d/vpscloud-evolution-image-cleanup
+  EVOLUTION_CLEANUP_PROJECT="$PROJECT_DIR" EVOLUTION_CLEANUP_VERIFIED=1 python3 /usr/local/sbin/evolution-image-cleanup.py
 }
 # IMAGE-ARCHIVE-CLEANUP-END
 choose_api_key() {
