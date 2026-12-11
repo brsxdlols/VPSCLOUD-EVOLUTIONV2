@@ -38,6 +38,21 @@ for dep in curl openssl sed awk grep find od sha256sum mktemp python3; do
   command -v "$dep" >/dev/null 2>&1 || { echo "ERRO: dependencia ausente: $dep"; exit 1; }
 done
 [ "$(id -u)" = 0 ] || { echo "ERRO: execute como root."; exit 1; }
+# REINSTALL-IDENTITY-BEGIN
+REINSTALL_HELPER=/usr/local/sbin/evolution-reinstall.py
+REINSTALL_STAGE=$(mktemp /usr/local/sbin/evolution-reinstall.tmp.XXXXXX)
+if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-reinstall.py" -o "$REINSTALL_STAGE" ||
+   ! printf '%s  %s\n' '46056f9725e1d1bf071569f8870dda4c5f759ef92b285d6f885a17f1f8f1efe0' "$REINSTALL_STAGE" | sha256sum -c - >/dev/null 2>&1; then
+  rm -f "$REINSTALL_STAGE"; echo 'ERRO: auxiliar de reinstalacao nao validou; nenhum container foi alterado.'; exit 1
+fi
+chmod 700 "$REINSTALL_STAGE"; mv -f "$REINSTALL_STAGE" "$REINSTALL_HELPER"
+REINSTALL_REQUESTED=0
+[ "${EVOLUTION_MODE:-apply}" != reinstall ] || REINSTALL_REQUESTED=1
+if python3 "$REINSTALL_HELPER" --identity-check; then :; else
+  IDENTITY_STATUS=$?
+  if [ "$IDENTITY_STATUS" = 42 ]; then REINSTALL_REQUESTED=1; else exit "$IDENTITY_STATUS"; fi
+fi
+# REINSTALL-IDENTITY-END
 # DOCKER-PREFLIGHT-BEGIN
 python3 - <<'DOCKER_PREFLIGHT'
 import os, subprocess, sys, time
@@ -68,6 +83,41 @@ DOCKER_PREFLIGHT
 # DOCKER-PREFLIGHT-END
 case "$API_PORT" in ''|*[!0-9]*) echo "ERRO: porta invalida."; exit 1 ;; esac
 [ "$API_PORT" -ge 1 ] && [ "$API_PORT" -le 65535 ] || exit 1
+LOCK_DIR=/run/lock/vpscloud-evolution-install.lock
+mkdir "$LOCK_DIR" 2>/dev/null || { echo "ERRO: instalador em execucao ou lock pendente: $LOCK_DIR"; exit 1; }
+trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# EXPLICIT-REINSTALL-BEGIN
+if [ "$REINSTALL_REQUESTED" = 1 ]; then
+  PLAN=$(mktemp /run/evolution-reinstall-plan.XXXXXX)
+  python3 "$REINSTALL_HELPER" --plan "$PLAN" || { rm -f "$PLAN"; exit 1; }
+  echo "Preparando imagens antes de parar a instalacao atual..."
+  docker pull "$PG_IMAGE" >/dev/null
+  docker pull "$REDIS_IMAGE" >/dev/null
+  docker pull "$API_IMAGE" >/dev/null
+  if [ "${EVOLUTION_CONFIRM_REINSTALL:-}" != REINSTALAR ]; then
+    printf 'Para confirmar a reinstalacao completa da Evolution local, digite REINSTALAR (Enter cancela): '
+    CONFIRM_REINSTALL=''; read -r CONFIRM_REINSTALL || true
+    if [ "$CONFIRM_REINSTALL" != REINSTALAR ]; then rm -f "$PLAN"; echo 'Cancelado. Instalacao atual preservada.'; exit 0; fi
+  fi
+  EVOLUTION_CONFIRM_REINSTALL=REINSTALAR python3 "$REINSTALL_HELPER" --apply "$PLAN" || { rm -f "$PLAN"; exit 1; }
+  rm -f "$PLAN"
+fi
+if [ -f "$PROJECT_DIR/fresh-volume-state.json" ]; then
+  VOLUME_NAMES=$(python3 - "$PROJECT_DIR/fresh-volume-state.json" <<'FRESH_VOLUMES'
+import json,re,sys
+v=json.load(open(sys.argv[1]))
+for key,prefix in [('postgres','evolution_v2_postgres_data_reinstall_'),('redis','evolution_v2_redis_data_reinstall_')]:
+    value=v.get(key,'')
+    if not re.fullmatch(re.escape(prefix)+r'[0-9]{8}-[0-9]{6}-[0-9a-f]{6}',value):sys.exit('Estado de volumes invalido; revisao manual necessaria.')
+    print(value)
+FRESH_VOLUMES
+  )
+  PG_VOLUME=$(printf '%s\n' "$VOLUME_NAMES" | sed -n '1p')
+  REDIS_VOLUME=$(printf '%s\n' "$VOLUME_NAMES" | sed -n '2p')
+fi
+# EXPLICIT-REINSTALL-END
 LEGACY_V1=0
 if docker container inspect evolution_api >/dev/null 2>&1; then LEGACY_V1=1; fi
 if ! docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then
@@ -78,16 +128,11 @@ if ! docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then
     fi
   done
   # Detect nonstandard names without assuming that unknown data can be reused.
-  if [ "$LEGACY_V1" = 0 ] && docker ps -a --format '{{.Image}}' | grep -qi evolution; then
+  if [ "$LEGACY_V1" = 0 ] && docker ps -a --format '{{.Names}} {{.Image}}' | grep -vE '^evolution_v2_(api|redis|postgres)_reinstall_backup_' | grep -qi evolution; then
     echo "ERRO: Evolution com nomes diferentes. Inventarie a instalacao antes de continuar."
     exit 1
   fi
 fi
-LOCK_DIR=/run/lock/vpscloud-evolution-install.lock
-mkdir "$LOCK_DIR" 2>/dev/null || { echo "ERRO: instalador em execucao ou lock pendente: $LOCK_DIR"; exit 1; }
-trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
 
 mkdir -p "$PROJECT_DIR" "$BACKUP_ROOT"
 chmod 700 "$PROJECT_DIR" "$BACKUP_ROOT"
@@ -95,7 +140,7 @@ chmod 700 "$PROJECT_DIR" "$BACKUP_ROOT"
 retire_legacy_v1() {
   [ "$LEGACY_V1" = 1 ] || return 0
   V1_HELPER=$(mktemp "$PROJECT_DIR/.retire-v1.XXXXXX")
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-retire-v1.py" -o "$V1_HELPER"
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-retire-v1.py" -o "$V1_HELPER"
   printf '%s  %s\n' 'b69a87a4c1e56ccb08942949b43260eb5896277b9ca04f539f7e267d1b512b82' "$V1_HELPER" | sha256sum -c - >/dev/null
   python3 "$V1_HELPER"
   rm -f "$V1_HELPER"
@@ -121,7 +166,7 @@ CLEANUP
 install_log_rotation() {
   mkdir -p "$PROJECT_DIR/monitor"
   POLICY_TMP=$(mktemp "$PROJECT_DIR/monitor/.log-policy.XXXXXX")
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-log-policy.sh" -o "$POLICY_TMP"
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-log-policy.sh" -o "$POLICY_TMP"
 printf '%s  %s\n' '7b3888377a98bbd14a0d5b8718c78edba67c27acf9dab165ebbaf96910d8a9d1' "$POLICY_TMP" | sha256sum -c - >/dev/null
   chmod 600 "$POLICY_TMP"
   mv -f "$POLICY_TMP" "$PROJECT_DIR/monitor/evolution-log-policy.sh"
@@ -143,19 +188,19 @@ install_integrations() {
 }
 install_session_helpers() {
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-web-addon.tmp.XXXXXX)
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-install-web-addon.sh" -o "$HELPER_TMP"
-  printf '%s  %s\n' '0a08edfbd83dd50ad633778e8be26d978406c6bd07f0c0274c44a96c20e64664' "$HELPER_TMP" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-install-web-addon.sh" -o "$HELPER_TMP"
+  printf '%s  %s\n' '85030218d4c9be03eca084ba25869c194b8252c24cbc048d91aefc9bf9472b35' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-web-addon
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-recibo.tmp.XXXXXX)
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-install-recibo.sh" -o "$HELPER_TMP"
-printf '%s  %s\n' '35670e17d48946a27a60576847a7e628f2a08833e83aebf1097974e47e863978' "$HELPER_TMP" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-install-recibo.sh" -o "$HELPER_TMP"
+printf '%s  %s\n' 'b53e716602860d097e6d0526a36a037c4ef50f0e30fc1073b19c14af72624796' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-recibo
 
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-monitor.tmp.XXXXXX)
-  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-install-monitor.sh" -o "$HELPER_TMP" &&
-     printf '%s  %s\n' '40eb90d0a2135a85701c45d4731c83bdf6756815f27003d1ae81a8cb6ac8a134' "$HELPER_TMP" | sha256sum -c - >/dev/null 2>&1; then
+  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-install-monitor.sh" -o "$HELPER_TMP" &&
+     printf '%s  %s\n' 'ecb071ad3069b0e7d51d8e18898568a3a2a7662b5a20e9d91c3b417211d4e6f0' "$HELPER_TMP" | sha256sum -c - >/dev/null 2>&1; then
     chmod 700 "$HELPER_TMP"
     mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-monitor
   else
@@ -163,7 +208,7 @@ printf '%s  %s\n' '35670e17d48946a27a60576847a7e628f2a08833e83aebf1097974e47e863
     echo "AVISO: auxiliar de monitoramento nao instalado; download ou hash invalido."
   fi
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-qr-terminal.tmp.XXXXXX)
-  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-qr-terminal.sh" -o "$HELPER_TMP" &&
+  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-qr-terminal.sh" -o "$HELPER_TMP" &&
      printf '%s  %s\n' '8ce1b975ea9765dd70cc92610e2c786cd6eb609bba34df264aa1206553502740' "$HELPER_TMP" | sha256sum -c - >/dev/null 2>&1; then
     chmod 700 "$HELPER_TMP"
     mv -f "$HELPER_TMP" /usr/local/sbin/evolution-qr-terminal
@@ -172,7 +217,7 @@ printf '%s  %s\n' '35670e17d48946a27a60576847a7e628f2a08833e83aebf1097974e47e863
     echo "AVISO: auxiliar QR nao instalado; download ou hash invalido."
   fi
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-backup.tmp.XXXXXX)
-  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-backup.sh" -o "$HELPER_TMP" &&
+  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-backup.sh" -o "$HELPER_TMP" &&
      printf '%s  %s\n' 'faa0ee52499bd184f05ca2d1ed5548d9c8f1d633c4e3cbf44eb746ea8142b076' "$HELPER_TMP" | sha256sum -c - >/dev/null 2>&1; then
     chmod 700 "$HELPER_TMP"
     mv -f "$HELPER_TMP" /usr/local/sbin/evolution-backup
@@ -181,7 +226,7 @@ printf '%s  %s\n' '35670e17d48946a27a60576847a7e628f2a08833e83aebf1097974e47e863
     echo "AVISO: auxiliar evolution-backup nao instalado; download ou hash invalido."
   fi
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-reconnect.tmp.XXXXXX)
-  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-reconnect.sh" -o "$HELPER_TMP" &&
+  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-reconnect.sh" -o "$HELPER_TMP" &&
      printf '%s  %s\n' '97f647f48daa4aabdd45f332c475df76d3cf888008c588131d4916022f9e9fae' "$HELPER_TMP" | sha256sum -c - >/dev/null 2>&1; then
     chmod 700 "$HELPER_TMP"
     mv -f "$HELPER_TMP" /usr/local/sbin/evolution-reconnect
@@ -368,14 +413,14 @@ wait_api() {
 
 upgrade_existing_api() {
   UPGRADE_HELPER=$(mktemp "$PROJECT_DIR/.upgrade-api.XXXXXX")
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
   printf '%s  %s\n' '79f268691b1052ced86a57e22aa83b3279c5e5dfd534ad4125a4bfeb654c5cca' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
   python3 "$UPGRADE_HELPER"
   rm -f "$UPGRADE_HELPER"
 }
 force_existing_pairing_reset() {
   RESET_HELPER=$(mktemp "$PROJECT_DIR/.reset-pairing.XXXXXX")
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c28d94aa7dbdb20717d84aa2a87defeedc57b3f/evolution-reset-pairing.py" -o "$RESET_HELPER"
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-reset-pairing.py" -o "$RESET_HELPER"
   printf '%s  %s\n' 'a695f150bf055478fe2c2407222605e2dfc1bdb53de3678fa908cd7396ffb2b6' "$RESET_HELPER" | sha256sum -c - >/dev/null
   python3 "$RESET_HELPER"
   rm -f "$RESET_HELPER"
@@ -553,6 +598,7 @@ patch_existing_v2() {
   else
     echo 'V2 verificada e componentes atualizados. Pareamentos WhatsApp preservados; nenhum novo QR solicitado.'
   fi
+  python3 "$REINSTALL_HELPER" --record-identity
   exit 0
 }
 # WEB-ADDON-MODE-BEGIN
@@ -564,6 +610,7 @@ if [ "${EVOLUTION_MODE:-apply}" = web-addon ]; then
   /usr/local/sbin/evolution-install-monitor
   /usr/local/sbin/evolution-install-web-addon
   cleanup_image_archives
+  python3 "$REINSTALL_HELPER" --record-identity
   echo 'Addon web instalado. Pareamentos preservados; nenhum logout solicitado.'
   exit 0
 fi
@@ -729,6 +776,7 @@ install_integrations
 
 cleanup_image_archives
 echo
+python3 "$REINSTALL_HELPER" --record-identity
 echo "Evolution API v2 instalada com sucesso."
 echo "Porta: $API_PORT"
 echo "Manager: $(env_value SERVER_URL)/manager"
