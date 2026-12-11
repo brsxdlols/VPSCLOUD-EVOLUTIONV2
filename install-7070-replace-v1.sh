@@ -57,7 +57,12 @@ if [ -f "$PROJECT_DIR/installation-identity.json" ]; then
   if [ ! -f "$REINSTALL_HELPER" ]; then echo 'ERRO: referencia de identidade presente, mas auxiliar ausente. Revise antes de continuar.'; exit 1; fi
   if python3 "$REINSTALL_HELPER" --identity-check; then :; else
     IDENTITY_STATUS=$?
-    if [ "$IDENTITY_STATUS" = 42 ]; then REINSTALL_REQUESTED=1; else exit "$IDENTITY_STATUS"; fi
+    if [ "$IDENTITY_STATUS" = 42 ]; then
+      case "${EVOLUTION_MODE:-apply}" in
+        update|web-addon) echo 'ERRO: identidade diferente. Este modo nao reinstala nem reutiliza sessoes copiadas; execute o comando normal para revisar.'; exit 42 ;;
+        *) REINSTALL_REQUESTED=1 ;;
+      esac
+    else exit "$IDENTITY_STATUS"; fi
   fi
 fi
 # REINSTALL-IDENTITY-END
@@ -633,6 +638,7 @@ if [ "${EVOLUTION_MODE:-apply}" = web-addon ]; then
   [ -d /opt/mk-auth/admin ] || { echo 'ERRO: MK-AUTH nao encontrado.'; exit 1; }
   [ "$(docker inspect --format '{{.State.Running}}' "$API_CONTAINER")" = true ] || { echo 'ERRO: API precisa estar ativa para instalar o addon.'; exit 1; }
   [ "$(docker exec "$API_CONTAINER" node -p "require('/evolution/package.json').version")" = 2.3.7 ] || { echo 'ERRO: atualize primeiro a API para 2.3.7 com o modo normal.'; exit 1; }
+  ensure_reinstall_helper
   install_session_helpers
   /usr/local/sbin/evolution-install-monitor
   /usr/local/sbin/evolution-install-web-addon
