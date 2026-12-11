@@ -119,7 +119,7 @@ if [ "${EVOLUTION_MODE:-apply}" = apply ] && [ "$REINSTALL_REQUESTED" = 0 ] ; th
   echo 'Escolha a acao para o cenario detectado:'
   if docker container inspect "$API_CONTAINER" >/dev/null 2>&1; then
   scenario_line '32' '  1) Atualizar versao e componentes do instalador (preserva dados e sessoes quando ja atualizada)'
-  scenario_line '1;31' '  2) Reinstalar todo o conjunto Evolution (bancos/configuracoes novos; novo QR necessario)'
+  scenario_line '1;33' '  2) Reinstalar todo o conjunto Evolution (bancos/configuracoes novos; novo QR necessario)'
   else
     scenario_line '32' '  1) Instalar Evolution V2 (migra a V1 identificada, quando presente)'
   fi
@@ -261,8 +261,8 @@ install_session_helpers() {
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-web-addon
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-recibo.tmp.XXXXXX)
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0c3c06fec71f646f96052a81275cb2ed65f26b14/evolution-install-recibo.sh" -o "$HELPER_TMP"
-printf '%s  %s\n' '01e02c4292f97426c89d84860b8ba7b5d285f50eafbc99c253401ced6cd1f4af' "$HELPER_TMP" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/535f4ff2e1dfbc3234c657bbcea19a7bc149e8fe/evolution-install-recibo.sh" -o "$HELPER_TMP"
+printf '%s  %s\n' '433d52279d29184617fbee333035b20c7a8a000dae8bf093f422fb8ad50916bf' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-recibo
 
