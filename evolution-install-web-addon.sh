@@ -9,8 +9,8 @@ curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLU
 printf '%s  %s\n' '0f917d18906f34c1c65fb7701b4ae2d966dc6f1226050a4ff9cdba8f52e9b838' "$STAGE/evolution-install-web-addon.py" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/evolution/index.php" -o "$STAGE/addon/evolution/index.php"
 printf '%s  %s\n' '0d907559634de657172649b0316580a24cfa87e3c8e647092af9095f39b9b8ec' "$STAGE/addon/evolution/index.php" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/a7da7f683d38041166eba30d592098d5ce234491/addon/evolution/native-menu.js" -o "$STAGE/addon/evolution/native-menu.js"
-printf '%s  %s\n' 'd034ee2ecf8279159c45941905aa6fffe857f76c2300a4aa090976d926a0dccf' "$STAGE/addon/evolution/native-menu.js" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2b4c22b3638086e059cac0de26141eb7248b72e5/addon/evolution/native-menu.js" -o "$STAGE/addon/evolution/native-menu.js"
+printf '%s  %s\n' 'a31ce6da519f5567b3b57221672841b7cc595136b6e1ec349acd846ea4510484' "$STAGE/addon/evolution/native-menu.js" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/evolution/reauth.php" -o "$STAGE/addon/evolution/reauth.php"
 printf '%s  %s\n' '4396c3899330032c25c47baef19b81ac231b68658df1b7829450ab04de070a16' "$STAGE/addon/evolution/reauth.php" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/evolution/title-photo.php" -o "$STAGE/addon/evolution/title-photo.php"
