@@ -10,7 +10,7 @@ def load(name):
 def run(*args):return subprocess.check_output(list(args),stderr=subprocess.DEVNULL,universal_newlines=True,timeout=60).strip()
 def owned_name(name):return bool(re.fullmatch(r'evolution_v2_(?:api|redis|postgres)(?:_(?:reinstall_backup|before_monitor|rollback|monitor_failed|stopped|before_upgrade)_[A-Za-z0-9_-]+)?',name))
 def paths(r):
- return r.targets()+[Path('/usr/local/sbin')/n for n in ('evolution-install-recibo','evolution-install-web-addon','evolution-install-monitor','evolution-reinstall.py','evolution-qr-terminal','evolution-backup','evolution-reconnect')]+[Path('/root/evolution-v1-backups'),r.ARCHIVE,Path('/etc/cron.d/vpscloud-evolution-logrotate'),Path('/etc/logrotate-vpscloud-evolution.conf'),Path('/etc/logrotate.d/vpscloud-evolution'),Path('/etc/logrotate.d/mkauth-recibo-evolution'),Path('/etc/logrotate-mkauth/recibo-evolution'),Path('/var/lib/logrotate/vpscloud-evolution.status'),Path('/var/log/vpscloud-evolution-cleanup.log')]
+ return r.targets()+[Path('/usr/local/sbin')/n for n in ('evolution-install-recibo','evolution-install-web-addon','evolution-install-monitor','evolution-reinstall.py','evolution-image-cleanup.py','evolution-qr-terminal','evolution-backup','evolution-reconnect')]+[Path('/root/evolution-v1-backups'),r.ARCHIVE,Path('/etc/cron.d/vpscloud-evolution-logrotate'),Path('/etc/cron.d/vpscloud-evolution-image-cleanup'),Path('/etc/logrotate-vpscloud-evolution.conf'),Path('/etc/logrotate.d/vpscloud-evolution'),Path('/etc/logrotate.d/mkauth-recibo-evolution'),Path('/etc/logrotate-mkauth/recibo-evolution'),Path('/var/lib/logrotate/vpscloud-evolution.status'),Path('/var/log/vpscloud-evolution-cleanup.log')]
 def inventory(r,v1):
  if os.environ.get('DOCKER_HOST','') not in ('','unix:///var/run/docker.sock') or os.environ.get('DOCKER_CONTEXT','default') not in ('','default'):raise ValueError('Desinstalacao exige Docker local padrao.')
  r.validate_paths()
@@ -56,8 +56,7 @@ def inventory(r,v1):
 def main():
  if os.geteuid()!=0:raise ValueError('Execute como root.')
  r=load('evolution-reinstall');v1=load('evolution-retire-v1')
- with open('/run/lock/vpscloud-evolution-session.lock','a') as lock:
-  fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ with r.session_lock():
   plan=inventory(r,v1);db=r.native_credentials()
   local=r.hardware()['address']
   if db.get('name')!='mkradius' or str(db.get('host','')).split(':')[0] not in ('localhost','127.0.0.1',local):raise ValueError('Banco nativo deve ser local; um clone nao pode alterar o banco da origem.')

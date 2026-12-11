@@ -1,4 +1,5 @@
 import importlib.util,types,unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import patch
 spec=importlib.util.spec_from_file_location('uninstaller',Path(__file__).resolve().parents[1]/'evolution-uninstall.py');u=importlib.util.module_from_spec(spec);spec.loader.exec_module(u)
@@ -7,7 +8,7 @@ class UninstallTests(unittest.TestCase):
   for n in ['evolution_v2_api','evolution_v2_postgres','evolution_v2_api_reinstall_backup_extra_20261211_0','evolution_v2_api_before_monitor_20261211_1']:self.assertTrue(u.owned_name(n))
   for n in ['mysql','other_evolution_v2_api','evolution_v2_api_custom','evolution_api']:self.assertFalse(u.owned_name(n))
  def test_requires_typed_confirmation(self):
-  r=types.SimpleNamespace(native_credentials=lambda:{'name':'mkradius','host':'localhost'},native=lambda db:{},hardware=lambda:{'address':'127.0.0.1'},ROOT=Path('/not-used'))
+  r=types.SimpleNamespace(native_credentials=lambda:{'name':'mkradius','host':'localhost'},native=lambda db:{},hardware=lambda:{'address':'127.0.0.1'},ROOT=Path('/not-used'),session_lock=nullcontext)
   fake=types.SimpleNamespace()
   u.args=types.SimpleNamespace(apply=True)
   plan={'containers':['active'],'volumes':['owned'],'paths':[]}

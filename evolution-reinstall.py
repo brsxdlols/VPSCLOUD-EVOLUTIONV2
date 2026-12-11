@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Explicit local Evolution reinstall. Archive owned state; never logout WhatsApp."""
 from pathlib import Path
+from contextlib import contextmanager
 import argparse,hashlib,json,os,re,secrets,shutil,subprocess,sys,time,urllib.parse
 ROOT=Path('/opt/mk-auth')
 PROJECT=Path('/opt/vpscloud-evolution-v2')
@@ -10,6 +11,27 @@ NAMES=('evolution_v2_api','evolution_v2_redis','evolution_v2_postgres')
 IDENTITY='installation-identity.json'
 STATE='fresh-volume-state.json'
 SESSION_LOCK=Path('/run/lock/vpscloud-evolution-session.lock')
+
+@contextmanager
+def session_lock(path=None):
+    path=Path(path) if path is not None else SESSION_LOCK
+    if path.is_symlink():raise ValueError('Lock de sessao com symlink; revise manualmente.')
+    if path.is_file():
+        # Older uninstallers used flock on a file; mkdir-based helpers saw it as busy forever.
+        import fcntl,stat
+        with path.open('r+') as previous:
+            try:fcntl.flock(previous.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise ValueError('Operacao de sessao realmente em andamento.')
+            before=os.fstat(previous.fileno());current=path.lstat()
+            if not stat.S_ISREG(before.st_mode) or before.st_size!=0 or before.st_nlink!=1 or (before.st_dev,before.st_ino)!=(current.st_dev,current.st_ino):raise ValueError('Lock legado inesperado; revise manualmente.')
+            path.unlink()
+            try:path.mkdir(mode=0o700)
+            except FileExistsError:raise ValueError('Outra operacao adquiriu o lock; tente novamente.')
+    else:
+        try:path.mkdir(mode=0o700)
+        except FileExistsError:raise ValueError('Operacao de sessao em andamento ou diretorio de lock pendente.')
+    try:yield
+    finally:path.rmdir()
 
 def run(args,**kw):return subprocess.check_output(args,stderr=subprocess.DEVNULL,universal_newlines=True,timeout=30,**kw).strip()
 def digest(value):return hashlib.sha256(value.strip().lower().encode()).hexdigest()
@@ -119,9 +141,7 @@ def apply(path):
     if os.environ.get('EVOLUTION_CONFIRM_REINSTALL')!='REINSTALAR':raise ValueError('Confirmacao explicita REINSTALAR ausente.')
     data=snapshot();review=json.loads(path.read_text())
     if review!=data['summary']:raise ValueError('Estado mudou desde a revisao. Reabra a reinstalacao; nenhum dado alterado.')
-    lock=SESSION_LOCK
-    try:lock.mkdir(mode=0o700)
-    except FileExistsError:raise ValueError('Backup/sessao em andamento ou lock pendente.')
+    guard=session_lock();guard.__enter__()
     stamp=time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3)
     backup=ARCHIVE/stamp
     try:
@@ -146,7 +166,7 @@ def apply(path):
         (backup/'INCOMPLETE').unlink();print('BACKUP PRIVADO: '+str(backup));print('Volumes antigos preservados; nova instalacao usara volumes exclusivos.')
     except Exception:
         print('Reinstalacao interrompida. Containers antigos nao serao reiniciados automaticamente. Backup: '+str(backup),file=sys.stderr);raise
-    finally:lock.rmdir()
+    finally:guard.__exit__(None,None,None)
 
 def main():
     if os.geteuid()!=0:raise ValueError('Execute como root.')
