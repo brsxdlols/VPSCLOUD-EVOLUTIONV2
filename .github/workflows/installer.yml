@@ -25,6 +25,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate upgrade and database rollback in disposable Docker fixture
         run: sudo -E env VPSCLOUD_CI_UPGRADE_TEST=1 python3 tests/upgrade_live_fixture.py
+  reinstall_compatibility:
+    if: github.ref == 'refs/heads/fix/safe-evolution-v237-installer' && contains(github.event.head_commit.message, '[reinstall-e2e]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y php-cli php-mysql
+      - run: sudo -E env VPSCLOUD_CI_REINSTALL_TEST=1 python3 tests/reinstall_live_fixture.py
   safety:
     runs-on: ubuntu-latest
     steps:
