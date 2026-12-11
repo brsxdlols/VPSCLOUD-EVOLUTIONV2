@@ -58,6 +58,7 @@ def main():
         run('php','-r',"$d=new mysqli('127.0.0.1','root','ci-db-only','mkradius',3307);$d->query('CREATE TABLE sis_acesso(login VARCHAR(255) PRIMARY KEY,sha VARCHAR(255),ativo VARCHAR(3))');$s=$d->prepare('INSERT INTO sis_acesso VALUES(?,?,?)');$u='ci-admin';$h=password_hash(hash('sha256','ci-native-password'),PASSWORD_BCRYPT);$a='sim';$s->bind_param('sss',$u,$h,$a);$s->execute();")
         run('docker','run','-d','--name',name,'--network','bridge','-p','127.0.0.1:7070:8080','-v',str(folder)+':/bridge','-e','NODE_PATH=/evolution/node_modules','-e','AUTHENTICATION_API_KEY=ci-only-global-key','--entrypoint','node','evoapicloud/evolution-api@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339','-r','/bridge/monitor-hook.cjs','-e',fake)
         time.sleep(3)
+        print(run('php',str(ROOT/'tests/receipt_upgrade_fixture.php')),flush=True)
         print(run('php',str(ROOT/'tests/receipt_replay_fixture.php')),flush=True)
         run('php','-r',"$d=new mysqli('127.0.0.1','root','ci-db-only','mkradius',3307);$d->query('CREATE TABLE sis_opcao(nome VARCHAR(100),valor VARCHAR(255))');$d->query(\"INSERT INTO sis_opcao VALUES ('wapp_servidor','evolution_api'),('libzap','/opt/mk-auth/libs/ZAP/evolution2.php'),('wapp_host','172.16.30.25:7070'),('wapp_login','CI_ONLY_NO_PHONE'),('wapp_pass','ci-instance-token')\");")
         actual_run=w.run

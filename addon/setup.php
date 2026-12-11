@@ -31,7 +31,14 @@ try {
     $runtimeFile=$data.'/database.php';
     $runtimeUser=isset($input['runtime_user'])?$input['runtime_user']:'vpscloud_recibo';
     if(!preg_match('/^[a-zA-Z0-9_]{1,32}$/',$runtimeUser))throw new Exception('Nome de usuario dedicado invalido.');
-    if(is_file($runtimeFile)){$runtime=include($runtimeFile);if($runtime['user']!==$runtimeUser)throw new Exception('Credencial local personalizada; revise antes de substituir.');}
+    if(is_file($runtimeFile)){
+        $runtime=include($runtimeFile);
+        if(!is_array($runtime) || !isset($runtime['host'],$runtime['user'],$runtime['password'],$runtime['name']) || $runtime['name']!==$root['name'])throw new Exception('Credencial local invalida; revise antes de substituir.');
+        if(isset($input['runtime_user'])){
+            if($runtime['user']!==$runtimeUser)throw new Exception('Credencial local personalizada; revise antes de substituir.');
+        }elseif(!preg_match('/^vpscloud_recibo(?:_[a-f0-9]{12})?$/D',$runtime['user']))throw new Exception('Credencial local personalizada; revise antes de substituir.');
+        $runtimeUser=$runtime['user'];
+    }
     else {
         if(rq($db,"SELECT User FROM mysql.user WHERE User='".$runtimeUser."'")->num_rows){
             if(isset($input['runtime_user']))throw new Exception('Usuario de banco ja existe sem credencial local; nao sera sobrescrito.');
