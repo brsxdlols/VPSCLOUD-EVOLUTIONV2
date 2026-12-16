@@ -12,11 +12,28 @@ if [ -f "$OLD" ]; then
   awk '/^\// && $1 != "/var/log/vpscloud-evolution-cleanup.log" && $1 != "/var/log/vpscloud-evolution-watchdog.log" {bad=1} END{exit bad}' "$OLD" || { echo 'ERRO: logrotate anterior personalizado; revise antes de substituir.'; exit 1; }
   cp -p "$OLD" "$B/previous-logrotate"
 fi
-# Refuse overlapping custom policies instead of silently rotating a file twice.
+# Never rotate a file twice. A previous Recibo policy (third-party addon) that owns only
+# Recibo_Evolution files is kept untouched and those files are left out of this policy;
+# any other content still stops for review.
+RECIBO_DIR=/opt/mk-auth/dados/Recibo_Evolution
+LEGACY_COVERED=' '
 for legacy in /etc/logrotate.d/mkauth-recibo-evolution /etc/logrotate-mkauth/recibo-evolution; do
-  if [ -f "$legacy" ]; then
-    echo "ERRO: politica Recibo anterior encontrada: $legacy. Migre-a antes de ativar a politica unificada."
+  [ -f "$legacy" ] || continue
+  if ! PATHS=$(awk -v dir="$RECIBO_DIR/" '
+      /^[[:space:]]*#/ || /^[[:space:]]*$/ {next}
+      /^[[:space:]]*\// {line=$0; sub(/\{.*/,"",line); n=split(line,f,/[[:space:]]+/); for(i=1;i<=n;i++){if(f[i]=="")continue; if(index(f[i],dir)!=1 || f[i] ~ /[*?\[]/ || f[i] ~ /\.\./)bad=1; else print f[i]}; next}
+      /^[[:space:]]*\{?[[:space:]]*$/ {next}
+      /^[[:space:]]*[A-Za-z]/ {next}
+      /^[[:space:]]*\}/ {next}
+      {bad=1}
+      END{exit bad}' "$legacy"); then
+    echo "ERRO: politica Recibo anterior encontrada: $legacy com arquivos fora de $RECIBO_DIR. Revise-a antes de ativar a politica unificada."
     exit 1
+  fi
+  if printf '%s' "$PATHS" | grep -q .; then
+    cp -p "$legacy" "$B/legacy-$(basename "$legacy")"
+    for item in $PATHS; do LEGACY_COVERED="$LEGACY_COVERED$item "; done
+    echo "INFO: politica Recibo existente preservada ($legacy); esses arquivos ficam fora da politica unificada."
   fi
 done
 CONF=/etc/logrotate-vpscloud-evolution.conf
@@ -53,9 +70,13 @@ if ! grep -RlF '/var/log/docker.log' /etc/logrotate.d /etc/logrotate.conf >/dev/
 }
 RULES
 fi
-if [ -d /opt/mk-auth/dados/Recibo_Evolution ]; then
+RECIBO_FILES=''
+for item in "$RECIBO_DIR/log_pagamentos.txt" "$RECIBO_DIR/php-errors.log"; do
+  case "$LEGACY_COVERED" in *" $item "*) ;; *) RECIBO_FILES="$RECIBO_FILES${RECIBO_FILES:+ }$item" ;; esac
+done
+if [ -d "$RECIBO_DIR" ] && [ -n "$RECIBO_FILES" ]; then
+  printf '%s {\n' "$RECIBO_FILES" >> "$TMP"
   cat >> "$TMP" <<'RULES'
-/opt/mk-auth/dados/Recibo_Evolution/log_pagamentos.txt /opt/mk-auth/dados/Recibo_Evolution/php-errors.log {
     daily
     rotate 7
     maxage 7
