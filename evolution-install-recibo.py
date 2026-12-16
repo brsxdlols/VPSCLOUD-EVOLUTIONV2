@@ -28,12 +28,35 @@ def literal(source, name):
     return match[2]
 
 
-def native_database(source):
+CONEXAO_KEYS = ('CONHOSTNAME', 'CONUSERNAME', 'CONPASSWRD', 'CONDATABASE')
+
+
+def conexao_constants(source):
+    # MK-AUTH 26.x: admin/config.php is encoded; include/conexao.php holds literal define() constants.
+    found = {}
+    for match in re.finditer(r'define\s*\(\s*([\x22\x27])(CON[A-Z]+)\1\s*,\s*([\x22\x27])([^\x22\x27\r\n]*)\3\s*\)', source):
+        if match[2] not in CONEXAO_KEYS:
+            continue
+        if '\\' in match[4] or '$' in match[4] or found.get(match[2], match[4]) != match[4]:
+            return None
+        found[match[2]] = match[4]
+    if set(found) != set(CONEXAO_KEYS) or found['CONDATABASE'] != 'mkradius':
+        return None
+    return dict(zip(['host', 'user', 'password', 'name'], [found[x] for x in CONEXAO_KEYS]))
+
+
+def native_database(source, conexao_source=None):
     pattern = r'mysqli_connect\s*\(\s*([\x22\x27])(.*?)\1\s*,\s*([\x22\x27])(.*?)\3\s*,\s*([\x22\x27])(.*?)\5\s*,\s*([\x22\x27])(.*?)\7\s*\)'
     for match in re.finditer(pattern, source, re.S):
         values = [match[x] for x in [2, 4, 6, 8]]
         if values[3] == 'mkradius' and not any('\\' in x or '$' in x or '\n' in x for x in values):
             return dict(zip(['host', 'user', 'password', 'name'], values))
+    conexao = ROOT / 'include/conexao.php'
+    if conexao_source is None and conexao.is_file() and not conexao.is_symlink():
+        conexao_source = conexao.read_text(errors='replace')
+    found = conexao_constants(conexao_source or '')
+    if found:
+        return found
     raise ValueError('Forneca RECIBO_DB_CONFIG (JSON privado com host,user,password,name). Credenciais nao sao presumidas.')
 
 

@@ -66,6 +66,16 @@ def record_identity():
         return
     atomic(path,dict(current,registeredAt=int(time.time())))
     print('Identidade da instalacao registrada para comparar futuras clonagens. Clones anteriores sem referencia exigem modo reinstalacao explicito.')
+CONEXAO_KEYS=('CONHOSTNAME','CONUSERNAME','CONPASSWRD','CONDATABASE')
+def conexao_constants(text):
+    # MK-AUTH 26.x: admin/config.php is encoded; include/conexao.php holds literal define() constants.
+    found={}
+    for m in re.finditer(r'define\s*\(\s*([\x22\x27])(CON[A-Z]+)\1\s*,\s*([\x22\x27])([^\x22\x27\r\n]*)\3\s*\)',text):
+        if m[2] not in CONEXAO_KEYS:continue
+        if '\\' in m[4] or '$' in m[4] or found.get(m[2],m[4])!=m[4]:return None
+        found[m[2]]=m[4]
+    if set(found)!=set(CONEXAO_KEYS) or found['CONDATABASE']!='mkradius':return None
+    return dict(zip(('host','user','password','name'),(found[k] for k in CONEXAO_KEYS)))
 def native_credentials():
     private=os.environ.get('EVOLUTION_NATIVE_DB_CONFIG')
     if private:return json.loads(Path(private).read_text())
@@ -74,6 +84,10 @@ def native_credentials():
     for m in re.finditer(pattern,text,re.S):
         values=[m[i] for i in (2,4,6,8)]
         if values[3]=='mkradius' and not any('\\' in v or '$' in v or '\n' in v for v in values):return dict(zip(('host','user','password','name'),values))
+    conexao=ROOT/'include/conexao.php'
+    if conexao.is_file() and not conexao.is_symlink():
+        found=conexao_constants(conexao.read_text(errors='replace'))
+        if found:return found
     raise ValueError('Conexao nativa nao reconhecida. Nenhum dado alterado; forneca EVOLUTION_NATIVE_DB_CONFIG privado.')
 PHP_NATIVE=r'''$d=json_decode(stream_get_contents(STDIN),true);mysqli_report(MYSQLI_REPORT_OFF);$c=new mysqli($d['db']['host'],$d['db']['user'],$d['db']['password'],$d['db']['name']);if($c->connect_errno)exit(1);$q=$c->query("SELECT nome,valor FROM sis_opcao WHERE nome IN ('wapp_servidor','wapp_host','wapp_login','wapp_pass','libzap')");if(!$q)exit(2);$s=[];while($r=$q->fetch_assoc())$s[$r['nome']]=$r['valor'];if(isset($d['update'])){if(!$c->begin_transaction())exit(3);$stmt=$c->prepare('UPDATE sis_opcao SET valor=? WHERE nome=?');if(!$stmt)exit(4);foreach($d['update'] as $k=>$v){$stmt->bind_param('ss',$v,$k);if(!$stmt->execute()){$c->rollback();exit(5);}}if(!$c->commit())exit(6);}echo json_encode($s);'''
 def native(db,update=None):
