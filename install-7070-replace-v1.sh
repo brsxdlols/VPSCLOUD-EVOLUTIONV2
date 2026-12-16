@@ -261,14 +261,14 @@ install_session_helpers() {
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-web-addon
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-recibo.tmp.XXXXXX)
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/63bd79d45d87d05cf2a1bbcd940c0616dc7497a9/evolution-install-recibo.sh" -o "$HELPER_TMP"
-printf '%s  %s\n' '3e072d9ac3c9385434be22040105f45e086a7bcac44620dad4053db16fc82c9d' "$HELPER_TMP" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/c5b1edf4079eb07cb7b9c309abb312d53b0b034b/evolution-install-recibo.sh" -o "$HELPER_TMP"
+printf '%s  %s\n' 'd4385bae3f0314af7c1856db8e449d7ff9c16dff8466773c9bccec40732dfb4d' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-recibo
 
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-monitor.tmp.XXXXXX)
-  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-install-monitor.sh" -o "$HELPER_TMP" &&
-     printf '%s  %s\n' 'ecb071ad3069b0e7d51d8e18898568a3a2a7662b5a20e9d91c3b417211d4e6f0' "$HELPER_TMP" | sha256sum -c - >/dev/null 2>&1; then
+  if curl -fsSL "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/c5b1edf4079eb07cb7b9c309abb312d53b0b034b/evolution-install-monitor.sh" -o "$HELPER_TMP" &&
+     printf '%s  %s\n' '306db340d46c7b3a932a346c6802dc16a14f5dfda22a5a31cd6fbe68ba29f804' "$HELPER_TMP" | sha256sum -c - >/dev/null 2>&1; then
     chmod 700 "$HELPER_TMP"
     mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-monitor
   else
