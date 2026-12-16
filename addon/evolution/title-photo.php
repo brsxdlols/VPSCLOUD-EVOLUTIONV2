@@ -15,7 +15,7 @@ function evolution_title_photo($config){
     if($method!=='GET'&&$method!=='POST')picker_reply(405,['error'=>'Metodo nao permitido.']);
     if($method==='POST'&&(!is_string($_POST['csrf']??null)||!hash_equals($_SESSION['evolution_title_csrf'],$_POST['csrf'])))picker_reply(403,['error'=>'Sessao expirada. Reabra o envio.']);
     try{
-        $connection=function(){ob_start();include_once '/opt/mk-auth/admin/config.php';ob_end_clean();return isset($conn)?$conn:($GLOBALS['conn']??null);};$db=$connection();
+        $connection=function(){$pick=function($scope){foreach(['conn','LOADMYSQL'] as $n)if(($scope[$n]??null) instanceof mysqli)return $scope[$n];return null;};if($c=$pick($GLOBALS))return $c;ob_start();include_once '/opt/mk-auth/admin/config.php';ob_end_clean();if($c=$pick(get_defined_vars())?:$pick($GLOBALS))return $c;if(defined('CONHOSTNAME')||is_file('/opt/mk-auth/include/conexao.php')){ob_start();include_once '/opt/mk-auth/include/conexao.php';ob_end_clean();if($c=$pick(get_defined_vars())?:$pick($GLOBALS))return $c;}return null;};$db=$connection();
         if(!($db instanceof mysqli))throw new RuntimeException('Configuracao nativa indisponivel.');
         $q=$db->query("SELECT nome,valor FROM sis_opcao WHERE nome IN ('wapp_servidor','wapp_host','wapp_login','libzap')");if(!$q)throw new RuntimeException('Configuracao WhatsApp indisponivel.');
         $native=[];while($row=$q->fetch_assoc())$native[$row['nome']]=$row['valor'];

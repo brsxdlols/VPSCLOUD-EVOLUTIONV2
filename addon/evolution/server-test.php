@@ -6,7 +6,7 @@ header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
 if(empty($_SESSION['evolution_send_test_csrf']))$_SESSION['evolution_send_test_csrf']=bin2hex(random_bytes(32));
 function evolution_test_reply($code,$data){http_response_code($code);header('Content-Type: application/json; charset=utf-8');echo json_encode($data,JSON_UNESCAPED_UNICODE);exit;}
 function evolution_test_native($config){
- $connection=function(){ob_start();include_once '/opt/mk-auth/admin/config.php';ob_end_clean();return isset($conn)?$conn:($GLOBALS['conn']??null);};$db=$connection();
+ $connection=function(){$pick=function($scope){foreach(['conn','LOADMYSQL'] as $n)if(($scope[$n]??null) instanceof mysqli)return $scope[$n];return null;};if($c=$pick($GLOBALS))return $c;ob_start();include_once '/opt/mk-auth/admin/config.php';ob_end_clean();if($c=$pick(get_defined_vars())?:$pick($GLOBALS))return $c;if(defined('CONHOSTNAME')||is_file('/opt/mk-auth/include/conexao.php')){ob_start();include_once '/opt/mk-auth/include/conexao.php';ob_end_clean();if($c=$pick(get_defined_vars())?:$pick($GLOBALS))return $c;}return null;};$db=$connection();
  if(!($db instanceof mysqli))throw new RuntimeException('Configuracao do MK-AUTH indisponivel.');
  $q=$db->query("SELECT nome,valor FROM sis_opcao WHERE nome IN ('wapp_servidor','wapp_host','wapp_login','wapp_pass','libzap')");
  if(!$q)throw new RuntimeException('Nao foi possivel consultar o servidor WhatsApp.');

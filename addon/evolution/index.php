@@ -26,7 +26,7 @@ if($global){
  $password=$_POST['password']??null;
  if(!is_string($password)||$password===''||strlen($password)>1024)picker_reply(400,['error'=>'Informe sua senha do MK-AUTH.']);
  // Reuse MK-AUTH's configured connection; never copy database credentials.
- $connection=function(){ob_start();include_once '/opt/mk-auth/admin/config.php';ob_end_clean();return isset($conn)?$conn:($GLOBALS['conn']??null);};
+ $connection=function(){$pick=function($scope){foreach(['conn','LOADMYSQL'] as $n)if(($scope[$n]??null) instanceof mysqli)return $scope[$n];return null;};if($c=$pick($GLOBALS))return $c;ob_start();include_once '/opt/mk-auth/admin/config.php';ob_end_clean();if($c=$pick(get_defined_vars())?:$pick($GLOBALS))return $c;if(defined('CONHOSTNAME')||is_file('/opt/mk-auth/include/conexao.php')){ob_start();include_once '/opt/mk-auth/include/conexao.php';ob_end_clean();if($c=$pick(get_defined_vars())?:$pick($GLOBALS))return $c;}return null;};
  $conn=$connection();
  if(!($conn instanceof mysqli))picker_reply(503,['error'=>'Validacao de senha indisponivel nesta versao do MK-AUTH.']);
  require_once __DIR__.'/reauth.php';
