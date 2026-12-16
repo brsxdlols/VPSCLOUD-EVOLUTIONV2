@@ -24,8 +24,8 @@ curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLU
 printf '%s  %s\n' 'cd0f70546aca263fc800b699d6c711922ecba666766a3f2dbe30b0b236622458' "$STAGE/assets/whatsapp.png" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/assets/alerts/recovery.png" -o "$STAGE/assets/recovery.png"
 printf '%s  %s\n' '20a8fb03853b5f9f2ed8ed6c58e065524ed34ea28f84a8c9cbab9447f79229cf' "$STAGE/assets/recovery.png" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/evolution-log-policy.sh" -o "$STAGE/evolution-log-policy.sh"
-printf '%s  %s\n' '7b3888377a98bbd14a0d5b8718c78edba67c27acf9dab165ebbaf96910d8a9d1' "$STAGE/evolution-log-policy.sh" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/a42b401e864f2837a582dba9ed5004c197c7823f/evolution-log-policy.sh" -o "$STAGE/evolution-log-policy.sh"
+printf '%s  %s\n' 'e820658b3e9e46437fbbc2b1abd96c94a8efc6d8d88595208a9b51baee03c554' "$STAGE/evolution-log-policy.sh" | sha256sum -c - >/dev/null
 MONITOR="$PROJECT/monitor"
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/mkauth-bridge.cjs" -o "$STAGE/mkauth-bridge.cjs"
 printf '%s  %s\n' 'a0f4f9fa41aad5a46b2a8f8ba33202979e3450e88e6384a8f16540fcbe88742f' "$STAGE/mkauth-bridge.cjs" | sha256sum -c - >/dev/null
