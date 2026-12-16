@@ -44,8 +44,8 @@ REINSTALL_HELPER_READY=0
 ensure_reinstall_helper() {
   [ "$REINSTALL_HELPER_READY" != 1 ] || return 0
 REINSTALL_STAGE=$(mktemp /usr/local/sbin/evolution-reinstall.tmp.XXXXXX)
-if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79d0fa61302411556b3be80ba11359415adc210e/evolution-reinstall.py" -o "$REINSTALL_STAGE" ||
-   ! printf '%s  %s\n' '5b06ade5588616c5f3b309c214e3e79f7fe17bcc7b49078858165e063e83361b' "$REINSTALL_STAGE" | sha256sum -c - >/dev/null 2>&1; then
+if ! curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79aa1ad9a71acf4fe6bd46e456693f2919199e73/evolution-reinstall.py" -o "$REINSTALL_STAGE" ||
+   ! printf '%s  %s\n' 'a86badb9c558940c908cc908b9d35a780becba701751cf5441f83a881ca10217' "$REINSTALL_STAGE" | sha256sum -c - >/dev/null 2>&1; then
   rm -f "$REINSTALL_STAGE"; echo 'ERRO: auxiliar de reinstalacao nao validou; nenhum container foi alterado.'; exit 1
 fi
 chmod 700 "$REINSTALL_STAGE"; mv -f "$REINSTALL_STAGE" "$REINSTALL_HELPER"
@@ -147,8 +147,8 @@ if [ "$UNINSTALL_REQUESTED" = 1 ]; then
   trap 'rm -f "$UNINSTALL_STAGE/evolution-uninstall.py" "$UNINSTALL_STAGE/evolution-reinstall.py" "$UNINSTALL_STAGE/evolution-retire-v1.py"; rmdir "$UNINSTALL_STAGE" 2>/dev/null || true; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
   curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79d0fa61302411556b3be80ba11359415adc210e/evolution-uninstall.py" -o "$UNINSTALL_STAGE/evolution-uninstall.py"
   printf '%s  %s\n' '904cb9bdaab2378f7e58643c8e49868a5988f2de5efb0cf5e2b9e647058a66c2' "$UNINSTALL_STAGE/evolution-uninstall.py" | sha256sum -c - >/dev/null
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79d0fa61302411556b3be80ba11359415adc210e/evolution-reinstall.py" -o "$UNINSTALL_STAGE/evolution-reinstall.py"
-  printf '%s  %s\n' '5b06ade5588616c5f3b309c214e3e79f7fe17bcc7b49078858165e063e83361b' "$UNINSTALL_STAGE/evolution-reinstall.py" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79aa1ad9a71acf4fe6bd46e456693f2919199e73/evolution-reinstall.py" -o "$UNINSTALL_STAGE/evolution-reinstall.py"
+  printf '%s  %s\n' 'a86badb9c558940c908cc908b9d35a780becba701751cf5441f83a881ca10217' "$UNINSTALL_STAGE/evolution-reinstall.py" | sha256sum -c - >/dev/null
   curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-retire-v1.py" -o "$UNINSTALL_STAGE/evolution-retire-v1.py"
   printf '%s  %s\n' 'b69a87a4c1e56ccb08942949b43260eb5896277b9ca04f539f7e267d1b512b82' "$UNINSTALL_STAGE/evolution-retire-v1.py" | sha256sum -c - >/dev/null
   PYTHONDONTWRITEBYTECODE=1 python3 "$UNINSTALL_STAGE/evolution-uninstall.py" --apply
@@ -261,8 +261,8 @@ install_session_helpers() {
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-web-addon
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-recibo.tmp.XXXXXX)
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/c5b1edf4079eb07cb7b9c309abb312d53b0b034b/evolution-install-recibo.sh" -o "$HELPER_TMP"
-printf '%s  %s\n' 'd4385bae3f0314af7c1856db8e449d7ff9c16dff8466773c9bccec40732dfb4d' "$HELPER_TMP" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/255aa48817359517066b1678842f7b83938b8d74/evolution-install-recibo.sh" -o "$HELPER_TMP"
+printf '%s  %s\n' '5d04c4614c94eb26e953ee663100b64569844eaf3b91c940e262bd0d45d65c5d' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-recibo
 
