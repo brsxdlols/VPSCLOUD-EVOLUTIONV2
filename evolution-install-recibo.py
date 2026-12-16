@@ -3,6 +3,7 @@
 import grp
 import json
 import os
+import pwd
 from pathlib import Path
 import re
 import shutil
@@ -58,6 +59,17 @@ def native_database(source, conexao_source=None):
     if found:
         return found
     raise ValueError('Forneca RECIBO_DB_CONFIG (JSON privado com host,user,password,name). Credenciais nao sao presumidas.')
+
+
+def own_logs(data, uid, gid):
+    # The legacy Recibo logrotate policy rotates as www-data (su www-data www-data);
+    # with copytruncate it must be able to give the copy the log's owner, so the
+    # logs stay owned by www-data instead of root.
+    for log in ['log_pagamentos.txt', 'php-errors.log']:
+        path = data / log
+        path.touch(exist_ok=True)
+        os.chown(str(path), uid, gid)
+        os.chmod(str(path), 0o660)
 
 
 def menu(source):
@@ -145,11 +157,7 @@ def main():
     os.chmod(str(config), 0o660)
     os.chown(str(DATA / 'database.php'), 0, web_group)
     os.chmod(str(DATA / 'database.php'), 0o640)
-    for log in ['log_pagamentos.txt', 'php-errors.log']:
-        path = DATA / log
-        path.touch(exist_ok=True)
-        os.chown(str(path), 0, web_group)
-        os.chmod(str(path), 0o660)
+    own_logs(DATA, pwd.getpwnam('www-data').pw_uid, web_group)
     # User confirmed no editor is active. Remove only known editor artifacts from public files.
     for artifact in ['.enviozap.php.swp', 'enviozap.php~', 'index.php~']:
         old = TARGET / artifact
