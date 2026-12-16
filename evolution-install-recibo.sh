@@ -7,8 +7,8 @@ PROJECT=/opt/vpscloud-evolution-v2
 STAGE=$(mktemp -d "$PROJECT/.recibo-download.XXXXXX")
 # Retain staging on failure for supervised diagnosis; never remove backups.
 mkdir -p "$STAGE/addon/Recibo_Evolution" "$PROJECT/monitor"
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0d9cd709e77e44c45cdc2ccfb240dfe7b0cecc25/evolution-install-recibo.py" -o "$STAGE/evolution-install-recibo.py"
-printf '%s  %s\n' '7a30fd18faab6c970298df2c73897c51fa19816a5705d3e849afe014ef48866b' "$STAGE/evolution-install-recibo.py" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79aa1ad9a71acf4fe6bd46e456693f2919199e73/evolution-install-recibo.py" -o "$STAGE/evolution-install-recibo.py"
+printf '%s  %s\n' 'a38072b41e2333ce0c40a01a0fac4ed9f7c9c402be5e7e7e617b083e70ac879b' "$STAGE/evolution-install-recibo.py" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0d9cd709e77e44c45cdc2ccfb240dfe7b0cecc25/addon/setup.php" -o "$STAGE/addon/setup.php"
 printf '%s  %s\n' '8ad533e09080bb4509bad0ff0ce3ddeed7744ebbfb4e88cf2245697b7e14ee84' "$STAGE/addon/setup.php" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/Recibo_Evolution/agendar_limpeza.php" -o "$STAGE/addon/Recibo_Evolution/agendar_limpeza.php"
