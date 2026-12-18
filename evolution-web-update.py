@@ -69,6 +69,21 @@ def request_data(path,web_uid):
  if not isinstance(created,int) or abs(time.time()-created)>900:raise ValueError('Pedido expirado.')
  if value['action']=='update' and not re.fullmatch('[a-f0-9]{40}',value.get('sha','')):raise ValueError('Versao solicitada invalida.')
  return value
+STAGES={'prepare':'Preparando atualizacao','image':'Conferindo imagem da API','backup':'Criando backup','backup_check':'Verificando backup','rehearsal':'Validando migracao em copia isolada','switch':'Instalando nova API','api_health':'Validando inicializacao da API','monitor':'Atualizando monitor','web':'Atualizando painel','receipts':'Atualizando recibos','finish':'Executando verificacoes finais','rollback':'Recuperando a instalacao anterior'}
+
+def publish_progress(folder):
+ state=read(ROOT/'status.json')
+ if state.get('phase')!='updating':return
+ now=int(time.time());stage=state.get('stage','prepare')
+ log=folder/'installer.log'
+ if log.exists():
+  with log.open('rb') as stream:
+   stream.seek(0,2);size=stream.tell();stream.seek(max(0,size-65536));tail=stream.read().decode('utf8','replace')
+  for code in re.findall(r'^VPSCLOUD_PROGRESS:([a-z_]+)$',tail,re.M):
+   if code in STAGES:stage=code
+ changed=stage!=state.get('stage')
+ atomic(ROOT/'status.json',dict(state,stage=stage,stage_label=STAGES.get(stage,STAGES['prepare']),stage_updated_at=now if changed else state.get('stage_updated_at',now),heartbeat_at=now,updated_at=now))
+
 def execute_installer(source,sha):
  if Path('/run/lock/vpscloud-evolution-install.lock').exists():raise ValueError('Outro instalador esta em execucao. Tente novamente depois.')
  # Never let a dashboard request force a reinstall, logout or unsupported API transition.
@@ -79,7 +94,14 @@ def execute_installer(source,sha):
  env=dict(os.environ,EVOLUTION_MODE='update',EVOLUTION_FORCE_RECONNECT='0',EVOLUTION_RELEASE_SHA=sha);env.pop('EVOLUTION_API_KEY',None);env.pop('EVOLUTION_CONFIRM_REINSTALL',None)
  with (folder/'installer.log').open('wb') as log:
   process=subprocess.Popen(['sh',str(file)],env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
-  try:result=process.wait(timeout=1200)
+  deadline=time.monotonic()+1200
+  try:
+   while True:
+    publish_progress(folder)
+    try:result=process.wait(timeout=min(5,max(.1,deadline-time.monotonic())));break
+    except subprocess.TimeoutExpired:
+     if time.monotonic()>=deadline:raise
+   publish_progress(folder)
   except subprocess.TimeoutExpired:
    os.killpg(process.pid,signal.SIGTERM)
    try:process.wait(timeout=20)
@@ -103,10 +125,10 @@ def process(value):
  if state.get('phase') not in ('available','error'):raise ValueError('Nenhuma atualizacao confirmada esta disponivel. Verifique novamente.')
  source=remote(RAW+'/'+value['sha']+'/'+SCRIPT)
  if hashlib.sha256(source).hexdigest()!=state['latest_installer_sha256']:raise ValueError('O instalador nao corresponde a versao consultada.')
- atomic(ROOT/'status.json',dict(common,phase='updating',message='Atualizando Evolution e addons. Aguarde...',latest_sha=value['sha'],latest_installer_sha256=state['latest_installer_sha256']))
+ atomic(ROOT/'status.json',dict(common,phase='updating',message='Atualizando Evolution e addons. Aguarde...',stage='prepare',stage_label=STAGES['prepare'],started_at=int(time.time()),stage_updated_at=int(time.time()),heartbeat_at=int(time.time()),latest_sha=value['sha'],latest_installer_sha256=state['latest_installer_sha256']))
  execute_installer(source,value['sha'])
  atomic(ROOT/'installed.json',{'sha':value['sha'],'installer_sha256':hashlib.sha256(source).hexdigest(),'installed_at':int(time.time())})
- atomic(ROOT/'status.json',dict(common,phase='success',message='Atualizacao concluida. Recarregue a pagina.',latest_sha=value['sha'],installed_sha=value['sha']))
+ atomic(ROOT/'status.json',dict(common,phase='success',message='Atualizacao concluida. Recarregue a pagina.',updated_at=int(time.time()),finished_at=int(time.time()),latest_sha=value['sha'],installed_sha=value['sha']))
 def watch():
  # Cron renews this short-lived watcher. No network activity when the queue is empty.
  with (ROOT/'watch.lock').open('a') as lock:

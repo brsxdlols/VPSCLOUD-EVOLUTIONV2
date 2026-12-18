@@ -21,6 +21,10 @@ BACKUP_HELPER = '/usr/local/sbin/evolution-backup'
 PROBE = """(async()=>{const v=require('/evolution/package.json');let q=await fetch('http://127.0.0.1:8080/instance/fetchInstances',{headers:{apikey:process.env.AUTHENTICATION_API_KEY},signal:AbortSignal.timeout(4000)});if(!q.ok)process.exit(1);let a=await q.json();if(!Array.isArray(a))process.exit(1);console.log(JSON.stringify({version:v.version,instances:a.map(x=>({name:x.name||x.instance?.instanceName||x.instanceName})).sort((a,b)=>a.name.localeCompare(b.name))}))})().catch(()=>process.exit(1))"""
 
 
+def progress(stage):
+    print('VPSCLOUD_PROGRESS:'+stage,flush=True)
+
+
 def run(*args):
     return subprocess.check_output(list(args), stderr=subprocess.DEVNULL, universal_newlines=True).strip()
 
@@ -254,6 +258,7 @@ def main():
         raise ValueError('Execute como root.')
     os.umask(0o077)
     info, pg, redis = inspect(API), inspect(PG), inspect(REDIS)
+    progress('image')
     run('docker', 'pull', IMAGE)
     target = json.loads(run('docker', 'image', 'inspect', IMAGE))[0]
     if info['Image'] == target['Id']:
@@ -284,6 +289,7 @@ def main():
     for key in ['Entrypoint', 'Cmd', 'WorkingDir', 'User']:
         changed['Config'][key] = target['Config'].get(key)
     helper.recreate_args(changed, PROJECT / 'unused-validation.env', with_monitor=False)
+    progress('backup')
     subprocess.check_call([BACKUP_HELPER], env=dict(os.environ, EVOLUTION_BACKUP_KEEP_API_STOPPED='1'))
     folder, renamed, production = None, False, False
     old = API + '_before_upgrade_' + time.strftime('%Y%m%d_%H%M%S')
@@ -291,22 +297,27 @@ def main():
         folder = Path((PROJECT / 'backups/LATEST-SESSION-BACKUP').read_text().strip())
         if folder.resolve().parent != (PROJECT / 'backups').resolve():
             raise ValueError('Pasta de backup inesperada.')
+        progress('backup_check')
         check_backup(folder)
         (folder / 'before-upgrade.json').write_text(json.dumps(before))
+        progress('rehearsal')
         rehearsal(folder, info, pg, redis, target)
         config = folder / 'production-upgrade.env'
         write_env(config, environment(info))
         args = helper.recreate_args(changed, config, with_monitor=False)
+        progress('switch')
         run('docker', 'update', '--restart=no', API)
         run('docker', 'rename', API, old)
         renamed, production = True, True
         run(*args)
+        progress('api_health')
         wait(API, TARGET_VERSION, before['instances'])
         if database_instances(PG) != before['database_instances']:
             raise ValueError('Instancias divergiram depois da atualizacao.')
         (folder / 'UPGRADE-COMPLETE').write_text('2.3.8 validated\n')
         print('API atualizada e validada em 2.3.8. Backup: ' + str(folder))
     except Exception:
+        progress('rollback')
         if production:
             try:
                 remaining = run('docker', 'ps', '-aq', '--filter', 'name=^/' + API + '$')

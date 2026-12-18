@@ -19,6 +19,19 @@ class WebUpdateTests(unittest.TestCase):
   with patch.object(w,'api_version',return_value='2.3.8'),patch.object(w,'latest',return_value=({'sha':'a'*40,'installer_sha256':'same'},b'installer')),patch.object(w,'execute_installer') as execute:
    w.process(self.value());execute.assert_not_called()
   self.assertEqual(w.read(self.root/'status.json')['phase'],'current');self.assertEqual(w.read(self.root/'status.json')['api_version'],'2.3.8');self.assertIn('Nenhuma atualizacao',w.read(self.root/'status.json')['message'])
+ def test_progress_uses_only_known_stages_and_refreshes_heartbeat(self):
+  folder=self.root/'job-fixture';folder.mkdir()
+  (folder/'installer.log').write_text('private secret\nVPSCLOUD_PROGRESS:backup\nVPSCLOUD_PROGRESS:not_allowed\n')
+  self.put('status.json',{'phase':'updating','request_id':'b'*32,'stage':'prepare','started_at':1})
+  with patch.object(w.time,'time',return_value=100):w.publish_progress(folder)
+  state=w.read(self.root/'status.json');self.assertEqual(state['stage'],'backup');self.assertEqual(state['heartbeat_at'],100);self.assertEqual(state['stage_updated_at'],100);self.assertNotIn('secret',json.dumps(state))
+  with patch.object(w.time,'time',return_value=110):w.publish_progress(folder)
+  state=w.read(self.root/'status.json');self.assertEqual(state['heartbeat_at'],110);self.assertEqual(state['stage_updated_at'],100)
+ def test_waiting_installer_keeps_reporting_progress(self):
+  child=Mock();child.wait.side_effect=[w.subprocess.TimeoutExpired('sh',5),0]
+  with patch.object(w.subprocess,'check_output',return_value=b'2.3.8\n'),patch.object(w.subprocess,'Popen',return_value=child),patch.object(w,'publish_progress') as progress:
+   w.execute_installer(b'#!/bin/sh\nexit 0\n','a'*40)
+  self.assertEqual(child.wait.call_count,2);self.assertGreaterEqual(progress.call_count,3)
  def test_api_upgrade_is_available_even_when_installer_hash_matches(self):
   self.put('installed.json',{'installer_sha256':'same'})
   with patch.object(w,'api_version',return_value='2.3.7'),patch.object(w,'latest',return_value=({'sha':'a'*40,'installer_sha256':'same','api_version':'2.3.8'},b'installer')):

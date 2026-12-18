@@ -12,7 +12,7 @@ if(($_SERVER['REQUEST_METHOD']??'GET')==='GET' && isset($_GET['request_id'])){
  if(is_file($result))$status=json_decode(file_get_contents($result),true);
  elseif(($status['request_id']??'')!==$id)$status=['request_id'=>$id,'phase'=>'queued','message'=>'Verificacao agendada. Aguarde...'];
 }
-if(($_SERVER['REQUEST_METHOD']??'GET')==='GET')update_reply(200,['csrf'=>$_SESSION['evolution_update_csrf'],'user'=>$login,'ready'=>is_dir($root.'/requests'),'status'=>$status?:['phase'=>'unavailable','message'=>'Atualize uma vez pelo instalador para habilitar esta funcao.']]);
+if(($_SERVER['REQUEST_METHOD']??'GET')==='GET')update_reply(200,['server_time'=>time(),'csrf'=>$_SESSION['evolution_update_csrf'],'user'=>$login,'ready'=>is_dir($root.'/requests'),'status'=>$status?:['phase'=>'unavailable','message'=>'Atualize uma vez pelo instalador para habilitar esta funcao.']]);
 if(($_SERVER['REQUEST_METHOD']??'')!=='POST')update_reply(405,['error'=>'Metodo nao permitido.']);
 if(!is_string($_POST['csrf']??null)||!hash_equals($_SESSION['evolution_update_csrf'],$_POST['csrf']))update_reply(403,['error'=>'Sessao expirada. Abra a verificacao novamente.']);
 $action=$_POST['action']??'';if(!in_array($action,['check','update'],true))update_reply(400,['error'=>'Acao invalida.']);
