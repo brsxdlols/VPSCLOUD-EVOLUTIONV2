@@ -108,7 +108,7 @@ def watch():
  with (ROOT/'watch.lock').open('a') as lock:
   try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
   except BlockingIOError:return
-  until=time.monotonic()+58
+  until=time.monotonic()+max(0,58-time.time()%60)
   while time.monotonic()<until and QUEUE.is_dir():
    if next(QUEUE.glob('*.json'),None) is not None:subprocess.run([sys.executable,str(HELPER)],check=False)
    time.sleep(1)
