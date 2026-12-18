@@ -14,8 +14,8 @@ class PairingPolicyTests(unittest.TestCase):
     def test_current_version_preserves_pairing_on_repeated_runs(self):
         for version in ('2.3.7','2.3.8'):
             r=self.run_policy(version,version);self.assertEqual(r.returncode,0,r.stdout);self.assertNotIn('REAL_LOGOUT_REQUEST',r.stdout);self.assertIn('RESET=0',r.stdout)
-    def test_actual_upgrade_still_requires_new_pairing(self):
-        r=self.run_policy('2.3.4','2.3.7');self.assertEqual(r.returncode,0,r.stdout);self.assertEqual(r.stdout.count('REAL_LOGOUT_REQUEST'),1);self.assertIn('RESET=1',r.stdout)
+    def test_actual_upgrade_preserves_pairing(self):
+        r=self.run_policy('2.3.4','2.3.7');self.assertEqual(r.returncode,0,r.stdout);self.assertNotIn('REAL_LOGOUT_REQUEST',r.stdout);self.assertIn('RESET=0',r.stdout)
     def test_explicit_operator_overrides(self):
         self.assertIn('REAL_LOGOUT_REQUEST',self.run_policy('2.3.7','2.3.7','1').stdout)
         self.assertNotIn('REAL_LOGOUT_REQUEST',self.run_policy('2.3.4','2.3.7','0').stdout)

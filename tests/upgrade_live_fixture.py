@@ -32,9 +32,11 @@ def main():
     helper.chmod(0o700)
     spec = importlib.util.spec_from_file_location('live_upgrade', ROOT / 'evolution-upgrade-api.py')
     u = importlib.util.module_from_spec(spec); spec.loader.exec_module(u)
+    source_version=os.environ.get('VPSCLOUD_CI_SOURCE_VERSION','2.3.7')
+    source_image='evoapicloud/evolution-api@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339' if source_version=='2.3.7' else 'evoapicloud/evolution-api:v'+source_version
     networks, volumes, containers = [], [], []
     try:
-        for image in ['postgres:15-alpine', 'redis:7.4-alpine', 'evoapicloud/evolution-api:v2.3.4', u.IMAGE]:
+        for image in ['postgres:15-alpine', 'redis:7.4-alpine', source_image, u.IMAGE]:
             run('docker', 'pull', image)
         run('docker', 'network', 'create', '--internal', 'evolution_v2_net'); networks.append('evolution_v2_net')
         for name in ['evolution_v2_postgres_data', 'evolution_v2_redis_data']:
@@ -68,11 +70,11 @@ def main():
             except Exception:
                 time.sleep(1)
         containers.append(NAMES[0])
-        print('Starting isolated 2.3.4 fixture', flush=True)
+        print('Starting isolated '+source_version+' fixture', flush=True)
         run('docker', 'run', '-d', '--name', NAMES[0], '--network', 'evolution_v2_net',
             '--env-file', str(PROJECT / 'evolution-v2.env'), '-p', '127.0.0.1:7070:8080',
-            'evoapicloud/evolution-api:v2.3.4')
-        u.wait(NAMES[0], '2.3.4')
+            source_image)
+        u.wait(NAMES[0], source_version)
         create = """(async()=>{const r=await fetch('http://127.0.0.1:8080/instance/create',{method:'POST',headers:{apikey:process.env.AUTHENTICATION_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({instanceName:'CI_ONLY_NO_PHONE',integration:'WHATSAPP-BAILEYS',qrcode:false})});if(!r.ok)process.exit(1)})().catch(()=>process.exit(1))"""
         run('docker', 'exec', NAMES[0], 'node', '-e', create)
         original = u.database_instances(NAMES[2])
@@ -82,7 +84,7 @@ def main():
         actual_wait = u.wait
 
         def failed_production(name, version=None, expected=None):
-            if name == NAMES[0] and version == '2.3.7':
+            if name == NAMES[0] and version == u.TARGET_VERSION:
                 actual_wait(name, version, expected)
                 raise ValueError('Injected failure after real production migrations.')
             return actual_wait(name, version, expected)
@@ -95,19 +97,19 @@ def main():
                     raise
             else:
                 raise ValueError('Failure injection did not execute.')
-        u.wait(NAMES[0], '2.3.4')
+        u.wait(NAMES[0], source_version)
         if u.database_instances(NAMES[2]) != original:
             raise ValueError('Rollback did not restore instance IDs.')
         if run('docker', 'exec', '-e', 'REDISCLI_AUTH=ci-only-redis', NAMES[1], 'redis-cli', '-n', '6', 'GET', 'ci:upgrade:sentinel') != 'keep-me':
             raise ValueError('Rollback did not restore Redis.')
         print('PASS real PostgreSQL + Redis rollback after injected post-migration failure')
         u.main()
-        u.wait(NAMES[0], '2.3.7')
+        u.wait(NAMES[0], u.TARGET_VERSION)
         if u.database_instances(NAMES[2]) != original:
             raise ValueError('Successful upgrade did not preserve instance IDs.')
         if run('docker', 'exec', '-e', 'REDISCLI_AUTH=ci-only-redis', NAMES[1], 'redis-cli', '-n', '6', 'GET', 'ci:upgrade:sentinel') != 'keep-me':
             raise ValueError('Successful upgrade changed the Redis fixture.')
-        print('PASS real 2.3.4 -> 2.3.7 upgrade preserves instance ID and Redis sentinel')
+        print('PASS real '+source_version+' -> '+u.TARGET_VERSION+' upgrade preserves instance ID and Redis sentinel')
     except Exception:
         try:
             print(run('docker', 'exec', NAMES[0], 'node', '-e', "(async()=>{for(const p of ['/', '/instance/fetchInstances']){try{const r=await fetch('http://127.0.0.1:8080'+p,{headers:{apikey:process.env.AUTHENTICATION_API_KEY},signal:AbortSignal.timeout(3000)});console.log(p,r.status,await r.text())}catch(e){console.log(p,e.message)}}})()"))

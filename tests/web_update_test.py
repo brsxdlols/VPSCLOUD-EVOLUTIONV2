@@ -19,6 +19,11 @@ class WebUpdateTests(unittest.TestCase):
   with patch.object(w,'api_version',return_value='2.3.8'),patch.object(w,'latest',return_value=({'sha':'a'*40,'installer_sha256':'same'},b'installer')),patch.object(w,'execute_installer') as execute:
    w.process(self.value());execute.assert_not_called()
   self.assertEqual(w.read(self.root/'status.json')['phase'],'current');self.assertEqual(w.read(self.root/'status.json')['api_version'],'2.3.8');self.assertIn('Nenhuma atualizacao',w.read(self.root/'status.json')['message'])
+ def test_api_upgrade_is_available_even_when_installer_hash_matches(self):
+  self.put('installed.json',{'installer_sha256':'same'})
+  with patch.object(w,'api_version',return_value='2.3.7'),patch.object(w,'latest',return_value=({'sha':'a'*40,'installer_sha256':'same','api_version':'2.3.8'},b'installer')):
+   w.process(self.value())
+  state=w.read(self.root/'status.json');self.assertEqual(state['phase'],'available');self.assertTrue(state['api_upgrade']);self.assertEqual(state['target_api_version'],'2.3.8')
  def test_results_remain_available_after_another_request_finishes(self):
   first={'request_id':'b'*32,'phase':'current','message':'done'}
   self.put('status.json',first)

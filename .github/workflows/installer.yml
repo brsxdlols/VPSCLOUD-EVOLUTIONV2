@@ -31,13 +31,16 @@ jobs:
       - run: /tmp/evolution-browser-check/node_modules/.bin/playwright install --with-deps chromium
       - run: sudo -E env VPSCLOUD_CI_WEB_TEST=1 VPSCLOUD_CI_IMAGE=evoapicloud/evolution-api:v2.3.8 python3 tests/web_addon_fixture.py
   upgrade_compatibility:
+    strategy:
+      matrix:
+        source: ["2.3.4", "2.3.7"]
     if: github.ref == 'refs/heads/fix/safe-evolution-v237-installer' && contains(github.event.head_commit.message, '[upgrade-e2e]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Validate upgrade and database rollback in disposable Docker fixture
-        run: sudo -E env VPSCLOUD_CI_UPGRADE_TEST=1 python3 tests/upgrade_live_fixture.py
+        run: sudo -E env VPSCLOUD_CI_UPGRADE_TEST=1 VPSCLOUD_CI_SOURCE_VERSION=${{ matrix.source }} python3 tests/upgrade_live_fixture.py
   reinstall_compatibility:
     if: github.ref == 'refs/heads/fix/safe-evolution-v237-installer' && contains(github.event.head_commit.message, '[reinstall-e2e]')
     runs-on: ubuntu-24.04
@@ -67,12 +70,12 @@ jobs:
         run: >-
           docker run --rm --network none
           -v "$PWD:/tmp/release:ro" --entrypoint node
-          evoapicloud/evolution-api@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
+          evoapicloud/evolution-api@sha256:b2712c06caf333c7a7ade3bbbdd25f70c32abb74537ec75f786c24c99675deb3
           /tmp/release/tests/installer.test.cjs
       - name: Validate web monitor authentication and secret handling
         run: >-
           docker run --rm --network none
           -v "$PWD:/tmp/release:ro" -e NODE_PATH=/evolution/node_modules
           --entrypoint node
-          evoapicloud/evolution-api@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
+          evoapicloud/evolution-api@sha256:b2712c06caf333c7a7ade3bbbdd25f70c32abb74537ec75f786c24c99675deb3
           /tmp/release/tests/monitor.test.cjs

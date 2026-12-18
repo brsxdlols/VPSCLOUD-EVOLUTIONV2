@@ -20,6 +20,8 @@ def install(start=False):
   if path.is_symlink() or path.resolve()!=path:raise ValueError('Diretorio de atualizacao inesperado.')
   path.mkdir(parents=True,exist_ok=True);os.chown(str(path),0,gid);os.chmod(str(path),mode)
  if not (ROOT/'status.json').exists():atomic(ROOT/'status.json',{'phase':'idle','message':'Clique em Verificar atualizacoes.','updated_at':int(time.time())})
+ cache=ROOT/'release-cache.json'
+ if cache.exists():cache.unlink()
  CRON.write_text('SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root /usr/bin/python3 /usr/local/sbin/evolution-web-update.py --watch >> /var/log/vpscloud-evolution-cleanup.log 2>&1\n');os.chmod(str(CRON),0o644)
  if start:subprocess.Popen([sys.executable,str(HELPER),'--watch'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
 def record_release():
@@ -36,14 +38,16 @@ def remote(url,limit=2097152):
 def latest():
  cache=read(ROOT/'release-cache.json')
  source_file=ROOT/'release-cache.sh'
- if time.time()-cache.get('checked_at',0)<300 and re.fullmatch('[a-f0-9]{40}',cache.get('sha','')) and source_file.is_file():
+ if time.time()-cache.get('checked_at',0)<300 and re.fullmatch('[a-f0-9]{40}',cache.get('sha','')) and cache.get('api_version') and source_file.is_file():
   source=source_file.read_bytes()
-  if hashlib.sha256(source).hexdigest()==cache.get('installer_sha256'):return {'sha':cache['sha'],'installer_sha256':cache['installer_sha256']},source
+  if hashlib.sha256(source).hexdigest()==cache.get('installer_sha256'):return {k:cache[k] for k in ('sha','installer_sha256','api_version')},source
  info=json.loads(remote(GITHUB+'/commits/main',4194304));sha=info.get('sha','')
  if not re.fullmatch('[a-f0-9]{40}',sha):raise ValueError('Referencia de atualizacao invalida.')
  source=remote(RAW+'/'+sha+'/'+SCRIPT)
  if not source.startswith(b'#!/bin/sh\n'):raise ValueError('Instalador publicado invalido.')
- release={'sha':sha,'installer_sha256':hashlib.sha256(source).hexdigest()}
+ metadata=json.loads(remote(RAW+'/'+sha+'/release.json'));target=metadata.get('api_version','')
+ if not re.fullmatch(r'2\.\d+\.\d+',target):raise ValueError('Versao publicada invalida.')
+ release={'sha':sha,'installer_sha256':hashlib.sha256(source).hexdigest(),'api_version':target}
  temp=ROOT/'release-cache.tmp';temp.write_bytes(source);os.chmod(str(temp),0o600);os.replace(str(temp),str(source_file));atomic(ROOT/'release-cache.json',dict(release,checked_at=int(time.time())))
  return release,source
 def read(path,default=None):
@@ -69,7 +73,7 @@ def execute_installer(source,sha):
  if Path('/run/lock/vpscloud-evolution-install.lock').exists():raise ValueError('Outro instalador esta em execucao. Tente novamente depois.')
  # Never let a dashboard request force a reinstall, logout or unsupported API transition.
  version=subprocess.check_output(['docker','exec','evolution_v2_api','node','-p',"String(require('/evolution/package.json').version).replace(/^v/,'')"],stderr=subprocess.DEVNULL,timeout=20).decode().strip()
- if version not in ('2.3.7','2.3.8'):raise ValueError('Esta versao da API requer revisao pelo administrador antes de atualizar.')
+ if version not in ('2.3.4','2.3.7','2.3.8'):raise ValueError('Esta versao da API requer revisao pelo administrador antes de atualizar.')
  folder=ROOT/('job-'+sha[:12]+'-'+secrets.token_hex(5));folder.mkdir(mode=0o700)
  file=folder/SCRIPT;file.write_bytes(source);os.chmod(str(file),0o700)
  env=dict(os.environ,EVOLUTION_MODE='update',EVOLUTION_FORCE_RECONNECT='0',EVOLUTION_RELEASE_SHA=sha);env.pop('EVOLUTION_API_KEY',None);env.pop('EVOLUTION_CONFIRM_REINSTALL',None)
@@ -92,8 +96,8 @@ def process(value):
  common={'request_id':value['id'],'actor':value['actor'],'updated_at':int(time.time())}
  if value['action']=='check':
   atomic(ROOT/'status.json',dict(common,phase='checking',message='Consultando atualizacoes publicadas...'))
-  release,source=latest();current=installed.get('installer_sha256')==release['installer_sha256']
-  atomic(ROOT/'status.json',dict(common,phase='current' if current else 'available',message='Sua instalacao ja esta atualizada. Nenhuma atualizacao foi necessaria.' if current else 'Atualizacao disponivel.',checked_at=int(time.time()),api_version=api_version(),installed_at=installed.get('installed_at'),latest_sha=release['sha'],latest_installer_sha256=release['installer_sha256'],installed_sha=installed.get('sha','')))
+  release,source=latest();version=api_version();target=release.get('api_version',version);current=installed.get('installer_sha256')==release['installer_sha256'] and version==target
+  atomic(ROOT/'status.json',dict(common,phase='current' if current else 'available',message='Sua instalacao ja esta atualizada. Nenhuma atualizacao foi necessaria.' if current else 'Atualizacao disponivel.',checked_at=int(time.time()),api_version=version,target_api_version=target,api_upgrade=version!=target,installed_at=installed.get('installed_at'),latest_sha=release['sha'],latest_installer_sha256=release['installer_sha256'],installed_sha=installed.get('sha','')))
   return
  if state.get('latest_sha')!=value['sha'] or not state.get('latest_installer_sha256'):raise ValueError('Verifique as atualizacoes novamente antes de confirmar.')
  if state.get('phase') not in ('available','error'):raise ValueError('Nenhuma atualizacao confirmada esta disponivel. Verifique novamente.')

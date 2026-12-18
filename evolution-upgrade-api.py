@@ -15,7 +15,8 @@ PROJECT = Path('/opt/vpscloud-evolution-v2')
 API = 'evolution_v2_api'
 PG = 'evolution_v2_postgres'
 REDIS = 'evolution_v2_redis'
-IMAGE = 'evoapicloud/evolution-api@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339'
+TARGET_VERSION = '2.3.8'
+IMAGE = 'evoapicloud/evolution-api@sha256:b2712c06caf333c7a7ade3bbbdd25f70c32abb74537ec75f786c24c99675deb3'
 BACKUP_HELPER = '/usr/local/sbin/evolution-backup'
 PROBE = """(async()=>{const v=require('/evolution/package.json');let q=await fetch('http://127.0.0.1:8080/instance/fetchInstances',{headers:{apikey:process.env.AUTHENTICATION_API_KEY},signal:AbortSignal.timeout(4000)});if(!q.ok)process.exit(1);let a=await q.json();if(!Array.isArray(a))process.exit(1);console.log(JSON.stringify({version:v.version,instances:a.map(x=>({name:x.name||x.instance?.instanceName||x.instanceName})).sort((a,b)=>a.name.localeCompare(b.name))}))})().catch(()=>process.exit(1))"""
 
@@ -173,7 +174,7 @@ def rehearsal(folder, info, pg, redis, target):
         run('docker', 'run', '-d', '--name', an, '--network', network, '--label', 'vpscloud.upgrade.check=' + token,
             '--log-driver', 'json-file', '--log-opt', 'max-size=5m', '--log-opt', 'max-file=2', '--env-file', str(api_env), target['Id'])
         before = json.loads((folder / 'before-upgrade.json').read_text())
-        wait(an, '2.3.7', before['instances'])
+        wait(an, TARGET_VERSION, before['instances'])
         if database_instances(pn) != before['database_instances']:
             raise ValueError('Instancias do banco divergiram na copia isolada.')
         print('Migracoes e instancias validadas em copia isolada sem acesso ao WhatsApp.')
@@ -256,15 +257,15 @@ def main():
     run('docker', 'pull', IMAGE)
     target = json.loads(run('docker', 'image', 'inspect', IMAGE))[0]
     if info['Image'] == target['Id']:
-        print('API ja utiliza a imagem 2.3.7 validada.')
+        print('API ja utiliza a imagem 2.3.8 validada.')
         return
     before = probe(API)
     version = str(before['version']).lstrip('v')
-    if version in ('2.3.7','2.3.8'):
+    if version == TARGET_VERSION:
         print('API '+version+' validada por versao e consulta autenticada; imagem local preservada. Continuando atualizacao dos componentes.')
         return
-    if version != '2.3.4':
-        raise ValueError('API detectada: '+version+'. Atualizacao automatica validada de 2.3.4 para 2.3.7. Versao atual preservada; addons ainda nao atualizados.')
+    if version not in ('2.3.4','2.3.7'):
+        raise ValueError('API detectada: '+version+'. Atualizacao automatica validada de 2.3.4/2.3.7 para 2.3.8. Versao atual preservada; addons ainda nao atualizados.')
     if info['HostConfig']['NetworkMode'] != 'evolution_v2_net':
         raise ValueError('Rede nao padrao; API preservada.')
     volume(pg, '/var/lib/postgresql/data')
@@ -300,11 +301,11 @@ def main():
         run('docker', 'rename', API, old)
         renamed, production = True, True
         run(*args)
-        wait(API, '2.3.7', before['instances'])
+        wait(API, TARGET_VERSION, before['instances'])
         if database_instances(PG) != before['database_instances']:
             raise ValueError('Instancias divergiram depois da atualizacao.')
-        (folder / 'UPGRADE-COMPLETE').write_text('2.3.7 validated\n')
-        print('API atualizada e validada em 2.3.7. Backup: ' + str(folder))
+        (folder / 'UPGRADE-COMPLETE').write_text('2.3.8 validated\n')
+        print('API atualizada e validada em 2.3.8. Backup: ' + str(folder))
     except Exception:
         if production:
             try:

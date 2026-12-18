@@ -27,7 +27,7 @@ class UpgradeTests(unittest.TestCase):
             if args[:3]==('docker','image','inspect'):return json.dumps([{'Id':'sha256:pinned-image'}])
             if args[:2]==('docker','pull'):return ''
             self.fail('Unexpected Docker mutation: '+str(args))
-        with patch.object(u.os,'geteuid',return_value=0),patch.object(u,'inspect',return_value=api),patch.object(u,'run',side_effect=run),patch.object(u,'probe',return_value={'version':os.environ.get('TEST_CURRENT_VERSION','2.3.7'),'instances':[{'name':'KEEP_CONNECTED'}]}),patch.object(u.subprocess,'check_call') as backup:
+        with patch.object(u.os,'geteuid',return_value=0),patch.object(u,'inspect',return_value=api),patch.object(u,'run',side_effect=run),patch.object(u,'probe',return_value={'version':os.environ.get('TEST_CURRENT_VERSION','2.3.8'),'instances':[{'name':'KEEP_CONNECTED'}]}),patch.object(u.subprocess,'check_call') as backup:
             u.main();backup.assert_not_called()
         self.assertFalse(any(e[:2] in [('docker','stop'),('docker','rename'),('docker','run')] for e in events))
 
