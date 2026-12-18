@@ -243,23 +243,27 @@ printf '%s  %s\n' 'e820658b3e9e46437fbbc2b1abd96c94a8efc6d8d88595208a9b51baee03c
   sh "$PROJECT_DIR/monitor/evolution-log-policy.sh"
 }
 install_mkauth_recibo_log_rotation() { :; } # Covered by the unified policy.
+update_progress() { printf 'VPSCLOUD_PROGRESS:%s\n' "$1"; }
 install_integrations() {
   if [ "${EVOLUTION_INSTALL_MONITOR:-1}" = 1 ]; then
+    update_progress monitor
     /usr/local/sbin/evolution-install-monitor
   else
     /usr/local/sbin/evolution-install-monitor --key-only
   fi
   if [ -d /opt/mk-auth/admin ] && [ "${EVOLUTION_INSTALL_WEB_ADDON:-1}" = 1 ] && [ "${EVOLUTION_INSTALL_MONITOR:-1}" = 1 ]; then
+    update_progress web
     /usr/local/sbin/evolution-install-web-addon
   fi
   if [ -d /opt/mk-auth/admin ] && [ "${EVOLUTION_INSTALL_RECIBO:-1}" = 1 ]; then
+    update_progress receipts
     /usr/local/sbin/evolution-install-recibo
   fi
 }
 install_session_helpers() {
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-web-addon.tmp.XXXXXX)
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/c865bed176c2ba403594b6fe3fe45a77dd33f78b/evolution-install-web-addon.sh" -o "$HELPER_TMP"
-  printf '%s  %s\n' '275f8c00d5df1b863b32e148e64d04938fd9452c728fafcf4eecc608d762559a' "$HELPER_TMP" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/6b00c10d81be4241283edeacbbd9f1f52205109b/evolution-install-web-addon.sh" -o "$HELPER_TMP"
+  printf '%s  %s\n' '47d1472e7931a088cc2b050f25da25b3e2c245db1a9e210fca366d4341069cd8' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-web-addon
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-recibo.tmp.XXXXXX)
@@ -520,8 +524,8 @@ wait_api() {
 
 upgrade_existing_api() {
   UPGRADE_HELPER=$(mktemp "$PROJECT_DIR/.upgrade-api.XXXXXX")
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/f1c11678cb3c5eb3f7752477130b69d5d81a07b9/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
-  printf '%s  %s\n' 'cf8a9bf9f7ee883e71b119a19b91b696a7f1c3621b43f72031dd1a205a49d1b3' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/eb3acebc305241465d5b5595b6f50880cdae3aa8/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
+  printf '%s  %s\n' 'f35887a20e3330976b7817028d2bbdd7b868eb3e78ebdd77deab1f2fcb31c727' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
   python3 "$UPGRADE_HELPER"
   rm -f "$UPGRADE_HELPER"
 }
@@ -694,6 +698,7 @@ patch_existing_v2() {
   /usr/local/sbin/evolution-install-monitor --prepare-only
   upgrade_existing_api
   install_integrations
+  update_progress finish
   API_VERSION_AFTER="$(docker exec "$API_CONTAINER" node -e "(async()=>{const v=String(require('/evolution/package.json').version).replace(/^v/,'');if(!['2.3.7','2.3.8'].includes(v))process.exit(1);const r=await fetch('http://127.0.0.1:8080/instance/fetchInstances',{headers:{apikey:process.env.AUTHENTICATION_API_KEY},signal:AbortSignal.timeout(5000)});if(!r.ok||!Array.isArray(await r.json()))process.exit(1);console.log(v)})().catch(()=>process.exit(1))")"
   apply_existing_pairing_policy "$API_VERSION_BEFORE" "$API_VERSION_AFTER"
   retire_legacy_v1
