@@ -16,9 +16,9 @@ class WebUpdateTests(unittest.TestCase):
  def value(self,action='check',sha='a'*40):return {'id':'b'*32,'action':action,'actor':'native-user','created_at':int(w.time.time()),'sha':sha}
  def test_check_never_runs_installer_and_compares_installer_hash(self):
   self.put('installed.json',{'installer_sha256':'same'})
-  with patch.object(w,'latest',return_value=({'sha':'a'*40,'installer_sha256':'same'},b'installer')),patch.object(w,'execute_installer') as execute:
+  with patch.object(w,'api_version',return_value='2.3.8'),patch.object(w,'latest',return_value=({'sha':'a'*40,'installer_sha256':'same'},b'installer')),patch.object(w,'execute_installer') as execute:
    w.process(self.value());execute.assert_not_called()
-  self.assertEqual(w.read(self.root/'status.json')['phase'],'current')
+  self.assertEqual(w.read(self.root/'status.json')['phase'],'current');self.assertEqual(w.read(self.root/'status.json')['api_version'],'2.3.8');self.assertIn('Nenhuma atualizacao',w.read(self.root/'status.json')['message'])
  def test_results_remain_available_after_another_request_finishes(self):
   first={'request_id':'b'*32,'phase':'current','message':'done'}
   self.put('status.json',first)
@@ -57,6 +57,11 @@ class WebUpdateTests(unittest.TestCase):
    w.execute_installer(b'#!/bin/sh\nexit 0\n','a'*40)
   args=popen.call_args.args[0];env=popen.call_args.kwargs['env']
   self.assertEqual(args[0],'sh');self.assertEqual(Path(args[1]).name,w.SCRIPT);self.assertEqual(env['EVOLUTION_MODE'],'update');self.assertEqual(env['EVOLUTION_FORCE_RECONNECT'],'0');self.assertNotIn('EVOLUTION_API_KEY',env);self.assertNotIn('EVOLUTION_CONFIRM_REINSTALL',env)
+ def test_watcher_processes_queue_without_waiting_for_next_minute(self):
+  (w.QUEUE/'pending.json').write_text('{}')
+  with patch.object(w.time,'monotonic',side_effect=[0,0,59]),patch.object(w.time,'sleep'),patch.object(w.subprocess,'run') as run:
+   w.watch()
+  run.assert_called_once_with([w.sys.executable,str(w.HELPER)],check=False)
  def test_install_does_not_record_partial_release(self):
   with patch.object(w,'CRON',self.root/'cron'),patch.dict(os.environ,{'EVOLUTION_INSTALLER_SHA256':'d'*64}):
    w.install();self.assertFalse((self.root/'installed.json').exists());w.record_release()

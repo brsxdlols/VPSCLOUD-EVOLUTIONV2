@@ -14,13 +14,14 @@ def atomic(path,value):
  temp=path.with_name(path.name+'.'+secrets.token_hex(8)+'.tmp');temp.write_text(json.dumps(value,ensure_ascii=False));os.chmod(str(temp),0o640);os.chown(str(temp),0,grp.getgrnam('www-data').gr_gid);os.replace(str(temp),str(path))
  if path==ROOT/'status.json' and re.fullmatch('[a-f0-9]{32}',value.get('request_id','')):
   results=ROOT/'results';results.mkdir(mode=0o750,exist_ok=True);os.chown(str(results),0,grp.getgrnam('www-data').gr_gid);atomic(results/(value['request_id']+'.json'),value)
-def install():
+def install(start=False):
  gid=grp.getgrnam('www-data').gr_gid
  for path,mode in [(ROOT,0o750),(QUEUE,0o2770),(ROOT/'results',0o750)]:
   if path.is_symlink() or path.resolve()!=path:raise ValueError('Diretorio de atualizacao inesperado.')
   path.mkdir(parents=True,exist_ok=True);os.chown(str(path),0,gid);os.chmod(str(path),mode)
  if not (ROOT/'status.json').exists():atomic(ROOT/'status.json',{'phase':'idle','message':'Clique em Verificar atualizacoes.','updated_at':int(time.time())})
- CRON.write_text('SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root /usr/bin/python3 /usr/local/sbin/evolution-web-update.py >> /var/log/vpscloud-evolution-cleanup.log 2>&1\n');os.chmod(str(CRON),0o644)
+ CRON.write_text('SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root /usr/bin/python3 /usr/local/sbin/evolution-web-update.py --watch >> /var/log/vpscloud-evolution-cleanup.log 2>&1\n');os.chmod(str(CRON),0o644)
+ if start:subprocess.Popen([sys.executable,str(HELPER),'--watch'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
 def record_release():
  installer_hash=os.environ.get('EVOLUTION_INSTALLER_SHA256','');release=os.environ.get('EVOLUTION_RELEASE_SHA','')
  if re.fullmatch('[a-f0-9]{64}',installer_hash):atomic(ROOT/'installed.json',{'installer_sha256':installer_hash,'sha':release if re.fullmatch('[a-f0-9]{40}',release) else '', 'installed_at':int(time.time())})
@@ -92,7 +93,7 @@ def process(value):
  if value['action']=='check':
   atomic(ROOT/'status.json',dict(common,phase='checking',message='Consultando atualizacoes publicadas...'))
   release,source=latest();current=installed.get('installer_sha256')==release['installer_sha256']
-  atomic(ROOT/'status.json',dict(common,phase='current' if current else 'available',message='Componentes atualizados.' if current else 'Atualizacao disponivel.',latest_sha=release['sha'],latest_installer_sha256=release['installer_sha256'],installed_sha=installed.get('sha','')))
+  atomic(ROOT/'status.json',dict(common,phase='current' if current else 'available',message='Sua instalacao ja esta atualizada. Nenhuma atualizacao foi necessaria.' if current else 'Atualizacao disponivel.',checked_at=int(time.time()),api_version=api_version(),installed_at=installed.get('installed_at'),latest_sha=release['sha'],latest_installer_sha256=release['installer_sha256'],installed_sha=installed.get('sha','')))
   return
  if state.get('latest_sha')!=value['sha'] or not state.get('latest_installer_sha256'):raise ValueError('Verifique as atualizacoes novamente antes de confirmar.')
  if state.get('phase') not in ('available','error'):raise ValueError('Nenhuma atualizacao confirmada esta disponivel. Verifique novamente.')
@@ -102,12 +103,27 @@ def process(value):
  execute_installer(source,value['sha'])
  atomic(ROOT/'installed.json',{'sha':value['sha'],'installer_sha256':hashlib.sha256(source).hexdigest(),'installed_at':int(time.time())})
  atomic(ROOT/'status.json',dict(common,phase='success',message='Atualizacao concluida. Recarregue a pagina.',latest_sha=value['sha'],installed_sha=value['sha']))
+def watch():
+ # Cron renews this short-lived watcher. No network activity when the queue is empty.
+ with (ROOT/'watch.lock').open('a') as lock:
+  try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+  except BlockingIOError:return
+  until=time.monotonic()+58
+  while time.monotonic()<until and QUEUE.is_dir():
+   if next(QUEUE.glob('*.json'),None) is not None:subprocess.run([sys.executable,str(HELPER)],check=False)
+   time.sleep(1)
+
+def api_version():
+ try:return subprocess.check_output(['docker','exec','evolution_v2_api','node','-p',"require('/evolution/package.json').version"],stderr=subprocess.DEVNULL,timeout=10).decode().strip()
+ except Exception:return ''
+
 def main():
  if os.geteuid()!=0:raise ValueError('Execute como root.')
  os.umask(0o077)
- if '--install' in sys.argv:install();return
+ if '--install' in sys.argv:install(start=True);return
  if '--record-release' in sys.argv:record_release();return
  if not QUEUE.is_dir() or QUEUE.is_symlink() or ROOT.resolve()!=ROOT:return
+ if '--watch' in sys.argv:watch();return
  with (ROOT/'worker.lock').open('a') as lock:
   try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
   except BlockingIOError:return
