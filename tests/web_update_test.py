@@ -59,7 +59,7 @@ class WebUpdateTests(unittest.TestCase):
   self.assertEqual(args[0],'sh');self.assertEqual(Path(args[1]).name,w.SCRIPT);self.assertEqual(env['EVOLUTION_MODE'],'update');self.assertEqual(env['EVOLUTION_FORCE_RECONNECT'],'0');self.assertNotIn('EVOLUTION_API_KEY',env);self.assertNotIn('EVOLUTION_CONFIRM_REINSTALL',env)
  def test_watcher_processes_queue_without_waiting_for_next_minute(self):
   (w.QUEUE/'pending.json').write_text('{}')
-  with patch.object(w.time,'monotonic',side_effect=[0,0,59]),patch.object(w.time,'sleep'),patch.object(w.subprocess,'run') as run:
+  with patch.object(w.time,'time',return_value=0),patch.object(w.time,'monotonic',side_effect=[0,0,59]),patch.object(w.time,'sleep'),patch.object(w.subprocess,'run') as run:
    w.watch()
   run.assert_called_once_with([w.sys.executable,str(w.HELPER)],check=False)
  def test_install_does_not_record_partial_release(self):
