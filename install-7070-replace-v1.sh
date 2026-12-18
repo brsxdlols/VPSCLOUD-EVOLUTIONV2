@@ -258,8 +258,8 @@ install_integrations() {
 }
 install_session_helpers() {
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-web-addon.tmp.XXXXXX)
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2aa5b8b2fe7289a425cd27f7b80b3b1c13bffeab/evolution-install-web-addon.sh" -o "$HELPER_TMP"
-  printf '%s  %s\n' 'c937724d082f20414dd238910e08d7c827845841873935f93abb8a2ef5b46236' "$HELPER_TMP" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/c865bed176c2ba403594b6fe3fe45a77dd33f78b/evolution-install-web-addon.sh" -o "$HELPER_TMP"
+  printf '%s  %s\n' '275f8c00d5df1b863b32e148e64d04938fd9452c728fafcf4eecc608d762559a' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-web-addon
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-recibo.tmp.XXXXXX)
