@@ -116,7 +116,7 @@ def main():
     os.chown(str(target),0,gid);os.chmod(str(target),0o755)
     shutil.copyfile(str(PACKAGE/'index.php'),str(target/'index.php'));os.chmod(str(target/'index.php'),0o644)
     shutil.copyfile(str(PACKAGE/'reauth.php'),str(target/'reauth.php'));os.chmod(str(target/'reauth.php'),0o644)
-    for name in ['title-photo.php','title-photo.js','menu-recovery.js','server-test.php']:
+    for name in ['title-photo.php','title-photo.js','menu-recovery.js','server-test.php','update.php']:
         shutil.copyfile(str(PACKAGE/name),str(target/name));os.chmod(str(target/name),0o644)
     link=target/'addons.class.php'
     if not link.exists():link.symlink_to(ROOT/'include/addons.inc.hhvm')
@@ -137,6 +137,10 @@ def main():
             run('apache2ctl','-t');run('service','apache2','reload')
         except Exception:pass
         raise ValueError('Proxy nao foi ativado; configuracao Apache anterior preservada. Backup: '+str(backup))
+    updater=PACKAGE.parent.parent/'evolution-web-update.py'
+    if not updater.is_file():raise ValueError('Auxiliar de atualizacao ausente no pacote.')
+    shutil.copyfile(str(updater),'/usr/local/sbin/evolution-web-update.py');os.chmod('/usr/local/sbin/evolution-web-update.py',0o700)
+    run('python3','/usr/local/sbin/evolution-web-update.py','--install')
     print('Addon Evolution: /admin/addons/evolution/ ; monitor na aba Alertas Telegram.')
     print('Servidor WhatsApp sugerido: '+host+' (instancia e chave preservadas; grave no MK-AUTH). Backup: '+str(backup))
 

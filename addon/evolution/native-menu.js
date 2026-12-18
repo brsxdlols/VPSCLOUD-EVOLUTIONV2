@@ -21,6 +21,13 @@
    const result=document.createElement('p');result.setAttribute('role','status');result.style.cssText='margin-top:12px;line-height:1.5;overflow-wrap:anywhere';
    card.append(heading,help,label,phone,send,result);
    const nativeForm=host.closest('form');if(nativeForm)nativeForm.insertAdjacentElement('afterend',card);else host.parentElement.append(card);
+   function alignTestCard(){
+    card.style.maxWidth='none';card.style.marginLeft='0';card.style.width='100%';
+    const field=host.getBoundingClientRect(),own=card.getBoundingClientRect();
+    if(field.width>0){card.style.marginLeft=Math.max(0,field.left-own.left)+'px';card.style.width=Math.max(0,Math.min(field.width,innerWidth-field.left-12))+'px';}
+   }
+   requestAnimationFrame(alignTestCard);window.addEventListener('resize',alignTestCard);
+   if(window.ResizeObserver)new ResizeObserver(alignTestCard).observe(host);
    const endpoint='/admin/addons/evolution/server-test.php';
    send.onclick=async()=>{
     if(send.disabled)return;

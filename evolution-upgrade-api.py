@@ -260,8 +260,8 @@ def main():
         return
     before = probe(API)
     version = str(before['version']).lstrip('v')
-    if version == '2.3.7':
-        print('API 2.3.7 validada por versao e consulta autenticada; imagem local preservada. Continuando atualizacao dos componentes.')
+    if version in ('2.3.7','2.3.8'):
+        print('API '+version+' validada por versao e consulta autenticada; imagem local preservada. Continuando atualizacao dos componentes.')
         return
     if version != '2.3.4':
         raise ValueError('API detectada: '+version+'. Atualizacao automatica validada de 2.3.4 para 2.3.7. Versao atual preservada; addons ainda nao atualizados.')

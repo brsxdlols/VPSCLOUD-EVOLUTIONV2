@@ -17,6 +17,19 @@ jobs:
       - run: npm install --prefix /tmp/evolution-browser-check playwright@1.56.1
       - run: /tmp/evolution-browser-check/node_modules/.bin/playwright install --with-deps chromium
       - run: sudo -E env VPSCLOUD_CI_WEB_TEST=1 python3 tests/web_addon_fixture.py
+  web_addon_238_compatibility:
+    if: github.ref == 'refs/heads/fix/safe-evolution-v237-installer' && contains(github.event.head_commit.message, '[web-addon-e2e]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update -qq && sudo apt-get install -y apache2 libapache2-mod-php php-mysql php-curl
+      - run: npm install --prefix /tmp/evolution-browser-check playwright@1.56.1
+      - run: /tmp/evolution-browser-check/node_modules/.bin/playwright install --with-deps chromium
+      - run: sudo -E env VPSCLOUD_CI_WEB_TEST=1 VPSCLOUD_CI_IMAGE=evoapicloud/evolution-api:v2.3.8 python3 tests/web_addon_fixture.py
   upgrade_compatibility:
     if: github.ref == 'refs/heads/fix/safe-evolution-v237-installer' && contains(github.event.head_commit.message, '[upgrade-e2e]')
     runs-on: ubuntu-latest

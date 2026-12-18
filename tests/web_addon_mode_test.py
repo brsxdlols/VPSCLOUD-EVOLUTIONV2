@@ -27,6 +27,8 @@ if [ "$1" = inspect ]; then echo "$RUNNING"; else echo "$VERSION"; fi
         self.assertIn('PREPARE\nMONITOR\nWEB_ADDON\nCLEAN_IMAGES',calls)
         self.assertIn('IDENTITY_RECORD',calls)
         self.assertNotIn('logout',calls);self.assertNotIn('pull',calls);self.assertNotIn('Pareamentos encerrados',result.stdout)
+    def test_238_addon_update_is_supported(self):
+        result,calls=self.execute(version='2.3.8');self.assertEqual(result.returncode,0,result.stdout);self.assertIn('WEB_ADDON',calls)
     def test_stopped_or_old_api_never_installs_helpers(self):
         for state,version in [('false','2.3.7'),('true','2.3.4')]:
             result,calls=self.execute(state,version);self.assertNotEqual(result.returncode,0)
