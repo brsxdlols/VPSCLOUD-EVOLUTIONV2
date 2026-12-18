@@ -6,6 +6,12 @@ if(session_status()!==PHP_SESSION_ACTIVE || (empty($_SESSION['mka_logado'])&&emp
 $login=$_SESSION['MKA_Usuario']??($_SESSION['MM_Usuario']??'');if(!is_string($login)||$login==='')update_reply(403,['error'=>'Usuario conectado nao identificado.']);
 if(empty($_SESSION['evolution_update_csrf']))$_SESSION['evolution_update_csrf']=bin2hex(random_bytes(32));
 $root='/var/lib/vpscloud-evolution-update';$status=is_file($root.'/status.json')?json_decode(file_get_contents($root.'/status.json'),true):null;
+if(($_SERVER['REQUEST_METHOD']??'GET')==='GET' && isset($_GET['request_id'])){
+ $id=$_GET['request_id'];if(!is_string($id)||!preg_match('/^[a-f0-9]{32}$/D',$id))update_reply(400,['error'=>'Pedido invalido.']);
+ $result=$root.'/results/'.$id.'.json';
+ if(is_file($result))$status=json_decode(file_get_contents($result),true);
+ elseif(($status['request_id']??'')!==$id)$status=['request_id'=>$id,'phase'=>'queued','message'=>'Verificacao agendada. Aguarde...'];
+}
 if(($_SERVER['REQUEST_METHOD']??'GET')==='GET')update_reply(200,['csrf'=>$_SESSION['evolution_update_csrf'],'user'=>$login,'ready'=>is_dir($root.'/requests'),'status'=>$status?:['phase'=>'unavailable','message'=>'Atualize uma vez pelo instalador para habilitar esta funcao.']]);
 if(($_SERVER['REQUEST_METHOD']??'')!=='POST')update_reply(405,['error'=>'Metodo nao permitido.']);
 if(!is_string($_POST['csrf']??null)||!hash_equals($_SESSION['evolution_update_csrf'],$_POST['csrf']))update_reply(403,['error'=>'Sessao expirada. Abra a verificacao novamente.']);

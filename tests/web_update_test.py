@@ -19,6 +19,11 @@ class WebUpdateTests(unittest.TestCase):
   with patch.object(w,'latest',return_value=({'sha':'a'*40,'installer_sha256':'same'},b'installer')),patch.object(w,'execute_installer') as execute:
    w.process(self.value());execute.assert_not_called()
   self.assertEqual(w.read(self.root/'status.json')['phase'],'current')
+ def test_results_remain_available_after_another_request_finishes(self):
+  first={'request_id':'b'*32,'phase':'current','message':'done'}
+  self.put('status.json',first)
+  self.put('status.json',{'request_id':'c'*32,'phase':'checking'})
+  self.assertEqual(w.read(self.root/'results'/('b'*32+'.json')),first)
  def test_rejects_unapproved_release_before_download_or_execution(self):
   self.put('status.json',{'phase':'available','latest_sha':'c'*40,'latest_installer_sha256':'hash'})
   with patch.object(w,'remote') as remote,patch.object(w,'execute_installer') as execute:

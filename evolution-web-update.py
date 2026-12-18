@@ -12,9 +12,11 @@ HELPER=Path('/usr/local/sbin/evolution-web-update.py')
 CRON=Path('/etc/cron.d/vpscloud-evolution-web-update')
 def atomic(path,value):
  temp=path.with_name(path.name+'.'+secrets.token_hex(8)+'.tmp');temp.write_text(json.dumps(value,ensure_ascii=False));os.chmod(str(temp),0o640);os.chown(str(temp),0,grp.getgrnam('www-data').gr_gid);os.replace(str(temp),str(path))
+ if path==ROOT/'status.json' and re.fullmatch('[a-f0-9]{32}',value.get('request_id','')):
+  results=ROOT/'results';results.mkdir(mode=0o750,exist_ok=True);os.chown(str(results),0,grp.getgrnam('www-data').gr_gid);atomic(results/(value['request_id']+'.json'),value)
 def install():
  gid=grp.getgrnam('www-data').gr_gid
- for path,mode in [(ROOT,0o750),(QUEUE,0o2770)]:
+ for path,mode in [(ROOT,0o750),(QUEUE,0o2770),(ROOT/'results',0o750)]:
   if path.is_symlink() or path.resolve()!=path:raise ValueError('Diretorio de atualizacao inesperado.')
   path.mkdir(parents=True,exist_ok=True);os.chown(str(path),0,gid);os.chmod(str(path),mode)
  if not (ROOT/'status.json').exists():atomic(ROOT/'status.json',{'phase':'idle','message':'Clique em Verificar atualizacoes.','updated_at':int(time.time())})
@@ -112,6 +114,8 @@ def main():
   previous=read(ROOT/'status.json')
   if previous.get('phase') in ('checking','updating') and not Path('/run/lock/vpscloud-evolution-install.lock').exists() and time.time()-previous.get('updated_at',0)>60:
    atomic(ROOT/'status.json',dict(previous,phase='error',message='Operacao interrompida. Verifique novamente antes de atualizar.'))
+  for result in (ROOT/'results').glob('*.json'):
+   if not result.is_symlink() and time.time()-result.stat().st_mtime>86400:result.unlink()
   web_uid=pwd.getpwnam('www-data').pw_uid
   for path in sorted(QUEUE.glob('*.json'))[:20]:
    try:value=request_data(path,web_uid)
