@@ -21,8 +21,8 @@ curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLU
 printf '%s  %s\n' 'a586934639a9e9ea3eb72429006dd227b11c0a27ce630f12042fb1a8e867898a' "$STAGE/addon/evolution/menu-recovery.js" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/674177fc0395db66952f9b387d07a084760aa67e/addon/evolution/server-test.php" -o "$STAGE/addon/evolution/server-test.php"
 printf '%s  %s\n' '53eee5abaec157d795c9e2ac1302108bf178ad42a0c4c5897d5755640a461622' "$STAGE/addon/evolution/server-test.php" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/fa50a39c7246fa383aa96f501894e37dc66a62dd/evolution-web-update.py" -o "$STAGE/evolution-web-update.py"
-printf '%s  %s\n' '31704d957fb58bfab13d453f9524c279672f4392632f9c0e83be3f863c2ee3ec' "$STAGE/evolution-web-update.py" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/61ded783341b5db26f96d311ffc2c3fa40d2980e/evolution-web-update.py" -o "$STAGE/evolution-web-update.py"
+printf '%s  %s\n' '7c5339a47a5f66a3a60c8eb64620afc5c09559e55132929c2da2226d9769db66' "$STAGE/evolution-web-update.py" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0191e70d854d89f441d7e676218615c2876a80bb/addon/evolution/update.php" -o "$STAGE/addon/evolution/update.php"
 printf '%s  %s\n' '067c024ed5845d20fd11b92c19bf5b3a40e4baa00eb923f74625b783e2cf1711' "$STAGE/addon/evolution/update.php" | sha256sum -c - >/dev/null
 python3 "$STAGE/evolution-install-web-addon.py"
