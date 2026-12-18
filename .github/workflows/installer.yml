@@ -32,6 +32,7 @@ jobs:
       - run: sudo -E env VPSCLOUD_CI_WEB_TEST=1 VPSCLOUD_CI_IMAGE=evoapicloud/evolution-api:v2.3.8 python3 tests/web_addon_fixture.py
   upgrade_compatibility:
     strategy:
+      fail-fast: false
       matrix:
         source: ["2.3.4", "2.3.7"]
     if: github.ref == 'refs/heads/fix/safe-evolution-v237-installer' && contains(github.event.head_commit.message, '[upgrade-e2e]')
@@ -40,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate upgrade and database rollback in disposable Docker fixture
-        run: sudo -E env VPSCLOUD_CI_UPGRADE_TEST=1 VPSCLOUD_CI_SOURCE_VERSION=${{ matrix.source }} python3 tests/upgrade_live_fixture.py
+        run: sudo env GITHUB_ACTIONS=true VPSCLOUD_CI_UPGRADE_TEST=1 VPSCLOUD_CI_SOURCE_VERSION=${{ matrix.source }} python3 tests/upgrade_live_fixture.py
   reinstall_compatibility:
     if: github.ref == 'refs/heads/fix/safe-evolution-v237-installer' && contains(github.event.head_commit.message, '[reinstall-e2e]')
     runs-on: ubuntu-24.04
