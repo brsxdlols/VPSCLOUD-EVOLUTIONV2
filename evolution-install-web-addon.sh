@@ -7,8 +7,8 @@ STAGE=$(mktemp -d "$PROJECT/.web-addon.XXXXXX")
 mkdir -p "$STAGE/addon/evolution"
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b10d5e60f296cfefd4904b0c0d6c5d075821fdbc/evolution-install-web-addon.py" -o "$STAGE/evolution-install-web-addon.py"
 printf '%s  %s\n' 'b22af83a43b85ae946083f7068a7792e0cf937b7b3c8a645f87e0d0f5bd13429' "$STAGE/evolution-install-web-addon.py" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/fe90f38deadbec8836d1b884529123c6571fdedc/addon/evolution/index.php" -o "$STAGE/addon/evolution/index.php"
-printf '%s  %s\n' 'fd92fadb22ccc3ddede33dd4ca9fb85a572904200a341fc65a964d8db2b661eb' "$STAGE/addon/evolution/index.php" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/eb3acebc305241465d5b5595b6f50880cdae3aa8/addon/evolution/index.php" -o "$STAGE/addon/evolution/index.php"
+printf '%s  %s\n' '25d091734ce20dd6d26123bc045e79174e8cc43a3b13d034c1352e56ea342cf0' "$STAGE/addon/evolution/index.php" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b10d5e60f296cfefd4904b0c0d6c5d075821fdbc/addon/evolution/native-menu.js" -o "$STAGE/addon/evolution/native-menu.js"
 printf '%s  %s\n' '78ca358c3591ca2886d678c1f91671375d4591607a8cff7c4084ccf63e0c180c' "$STAGE/addon/evolution/native-menu.js" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b077e7613a81d907ea8e4b29ad1af4158bbb642d/addon/evolution/reauth.php" -o "$STAGE/addon/evolution/reauth.php"
@@ -21,10 +21,10 @@ curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLU
 printf '%s  %s\n' 'a586934639a9e9ea3eb72429006dd227b11c0a27ce630f12042fb1a8e867898a' "$STAGE/addon/evolution/menu-recovery.js" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/674177fc0395db66952f9b387d07a084760aa67e/addon/evolution/server-test.php" -o "$STAGE/addon/evolution/server-test.php"
 printf '%s  %s\n' '53eee5abaec157d795c9e2ac1302108bf178ad42a0c4c5897d5755640a461622' "$STAGE/addon/evolution/server-test.php" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/f1c11678cb3c5eb3f7752477130b69d5d81a07b9/evolution-web-update.py" -o "$STAGE/evolution-web-update.py"
-printf '%s  %s\n' '1df4464fcc9d78e853919889158e7cb720b374026d1b0f3c837d98bf0453a6c2' "$STAGE/evolution-web-update.py" | sha256sum -c - >/dev/null
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/0191e70d854d89f441d7e676218615c2876a80bb/addon/evolution/update.php" -o "$STAGE/addon/evolution/update.php"
-printf '%s  %s\n' '067c024ed5845d20fd11b92c19bf5b3a40e4baa00eb923f74625b783e2cf1711' "$STAGE/addon/evolution/update.php" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/eb3acebc305241465d5b5595b6f50880cdae3aa8/evolution-web-update.py" -o "$STAGE/evolution-web-update.py"
+printf '%s  %s\n' 'd2af5f906db68688c60517444783015e62aaef771549271d2e37f1d27682763d' "$STAGE/evolution-web-update.py" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/eb3acebc305241465d5b5595b6f50880cdae3aa8/addon/evolution/update.php" -o "$STAGE/addon/evolution/update.php"
+printf '%s  %s\n' 'ed201c4e7d8097ac876f96cf6ad3dca1e013dd1f99b23dffd3fddb54ab73072e' "$STAGE/addon/evolution/update.php" | sha256sum -c - >/dev/null
 python3 "$STAGE/evolution-install-web-addon.py"
 rm -f "$STAGE/evolution-install-web-addon.py" "$STAGE/addon/evolution/index.php" "$STAGE/addon/evolution/native-menu.js" "$STAGE/addon/evolution/reauth.php"
 rm -f "$STAGE/addon/evolution/title-photo.php" "$STAGE/addon/evolution/title-photo.js"
