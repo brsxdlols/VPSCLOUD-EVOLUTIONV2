@@ -259,8 +259,12 @@ def main():
         print('API ja utiliza a imagem 2.3.7 validada.')
         return
     before = probe(API)
-    if str(before['version']).lstrip('v') != '2.3.4':
-        raise ValueError('Atualizacao automatica validada somente de 2.3.4 para 2.3.7; versao atual preservada.')
+    version = str(before['version']).lstrip('v')
+    if version == '2.3.7':
+        print('API 2.3.7 validada por versao e consulta autenticada; imagem local preservada. Continuando atualizacao dos componentes.')
+        return
+    if version != '2.3.4':
+        raise ValueError('API detectada: '+version+'. Atualizacao automatica validada de 2.3.4 para 2.3.7. Versao atual preservada; addons ainda nao atualizados.')
     if info['HostConfig']['NetworkMode'] != 'evolution_v2_net':
         raise ValueError('Rede nao padrao; API preservada.')
     volume(pg, '/var/lib/postgresql/data')

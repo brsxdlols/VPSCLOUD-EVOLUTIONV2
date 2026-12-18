@@ -20,6 +20,29 @@ class UpgradeTests(unittest.TestCase):
         self.assertIn('/instance/fetchInstances',u.PROBE)
         self.assertNotIn("8080/'",u.PROBE)
 
+    def test_current_version_with_different_image_continues_without_recreating_api(self):
+        api={'Image':'sha256:local-build'};events=[]
+        def run(*args):
+            events.append(args)
+            if args[:3]==('docker','image','inspect'):return json.dumps([{'Id':'sha256:pinned-image'}])
+            if args[:2]==('docker','pull'):return ''
+            self.fail('Unexpected Docker mutation: '+str(args))
+        with patch.object(u.os,'geteuid',return_value=0),patch.object(u,'inspect',return_value=api),patch.object(u,'run',side_effect=run),patch.object(u,'probe',return_value={'version':'2.3.7','instances':[{'name':'KEEP_CONNECTED'}]}),patch.object(u.subprocess,'check_call') as backup:
+            u.main();backup.assert_not_called()
+        self.assertFalse(any(e[:2] in [('docker','stop'),('docker','rename'),('docker','run')] for e in events))
+
+    def test_unrecognized_version_reports_actual_version_and_stops_before_backup(self):
+        def run(*args):return json.dumps([{'Id':'sha256:pinned'}]) if args[:3]==('docker','image','inspect') else ''
+        with patch.object(u.os,'geteuid',return_value=0),patch.object(u,'inspect',return_value={'Image':'sha256:local'}),patch.object(u,'run',side_effect=run),patch.object(u,'probe',return_value={'version':'2.3.6','instances':[]}),patch.object(u.subprocess,'check_call') as backup:
+            with self.assertRaisesRegex(ValueError,'API detectada: 2.3.6'):u.main()
+            backup.assert_not_called()
+
+    def test_unhealthy_current_version_does_not_silently_bypass_api_validation(self):
+        def run(*args):return json.dumps([{'Id':'sha256:pinned'}]) if args[:3]==('docker','image','inspect') else ''
+        with patch.object(u.os,'geteuid',return_value=0),patch.object(u,'inspect',return_value={'Image':'sha256:local'}),patch.object(u,'run',side_effect=run),patch.object(u,'probe',side_effect=ValueError('API authentication failed')),patch.object(u.subprocess,'check_call') as backup:
+            with self.assertRaisesRegex(ValueError,'authentication'):u.main()
+            backup.assert_not_called()
+
     def fixture(self, stage_failure=False, production_failure=False, restore_failure=False, stop_failure=False):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
         root = Path(tmp.name); folder = root / 'backups/session-test'; folder.mkdir(parents=True)
