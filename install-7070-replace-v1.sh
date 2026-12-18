@@ -14,7 +14,7 @@ NETWORK="evolution_v2_net"
 PG_VOLUME="evolution_v2_postgres_data"
 REDIS_VOLUME="evolution_v2_redis_data"
 
-API_IMAGE="evoapicloud/evolution-api@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339"
+API_IMAGE="evoapicloud/evolution-api@sha256:b2712c06caf333c7a7ade3bbbdd25f70c32abb74537ec75f786c24c99675deb3"
 PG_IMAGE="postgres:15-alpine"
 REDIS_IMAGE="redis:7.4-alpine"
 API_PORT="${EVOLUTION_PORT:-7070}"
@@ -258,8 +258,8 @@ install_integrations() {
 }
 install_session_helpers() {
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-web-addon.tmp.XXXXXX)
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/6ab751b22a17614d75008fc23d0542a7b7c243bb/evolution-install-web-addon.sh" -o "$HELPER_TMP"
-  printf '%s  %s\n' 'c571c4294398ee71553dd49bd677144d0605f478830374e236480180e0b4c939' "$HELPER_TMP" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2aa5b8b2fe7289a425cd27f7b80b3b1c13bffeab/evolution-install-web-addon.sh" -o "$HELPER_TMP"
+  printf '%s  %s\n' 'c937724d082f20414dd238910e08d7c827845841873935f93abb8a2ef5b46236' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-web-addon
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-recibo.tmp.XXXXXX)
@@ -520,8 +520,8 @@ wait_api() {
 
 upgrade_existing_api() {
   UPGRADE_HELPER=$(mktemp "$PROJECT_DIR/.upgrade-api.XXXXXX")
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b10d5e60f296cfefd4904b0c0d6c5d075821fdbc/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
-  printf '%s  %s\n' '6fd0896cd9646f8f88cff575bed2cac758c101ad40e252ea4c5287a7850ea132' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/f1c11678cb3c5eb3f7752477130b69d5d81a07b9/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
+  printf '%s  %s\n' 'cf8a9bf9f7ee883e71b119a19b91b696a7f1c3621b43f72031dd1a205a49d1b3' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
   python3 "$UPGRADE_HELPER"
   rm -f "$UPGRADE_HELPER"
 }
@@ -540,10 +540,8 @@ apply_existing_pairing_policy() {
     0) echo 'Reconexao desativada explicitamente pelo operador.'; return 0 ;;
     1) ;;
     auto)
-      if [ "$1" = "$2" ]; then
-        echo 'API ja estava na versao atual e foi validada. Pareamentos WhatsApp preservados.'
-        return 0
-      fi
+      echo 'API validada. Pareamentos WhatsApp preservados, inclusive na atualizacao de versao.'
+      return 0
       ;;
     *) echo 'ERRO: EVOLUTION_FORCE_RECONNECT deve ser auto, 0 ou 1.'; return 1 ;;
   esac
