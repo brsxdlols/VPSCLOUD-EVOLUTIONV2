@@ -38,6 +38,8 @@ for dep in curl openssl sed awk grep find od sha256sum mktemp python3; do
   command -v "$dep" >/dev/null 2>&1 || { echo "ERRO: dependencia ausente: $dep"; exit 1; }
 done
 [ "$(id -u)" = 0 ] || { echo "ERRO: execute como root."; exit 1; }
+EVOLUTION_INSTALLER_SHA256=$(sha256sum "$0" | awk '{print $1}')
+export EVOLUTION_INSTALLER_SHA256
 # REINSTALL-IDENTITY-BEGIN
 REINSTALL_HELPER=/usr/local/sbin/evolution-reinstall.py
 REINSTALL_HELPER_READY=0
@@ -145,8 +147,8 @@ trap 'exit 143' TERM
 if [ "$UNINSTALL_REQUESTED" = 1 ]; then
   UNINSTALL_STAGE=$(mktemp -d /run/evolution-uninstall.XXXXXX)
   trap 'rm -f "$UNINSTALL_STAGE/evolution-uninstall.py" "$UNINSTALL_STAGE/evolution-reinstall.py" "$UNINSTALL_STAGE/evolution-retire-v1.py"; rmdir "$UNINSTALL_STAGE" 2>/dev/null || true; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79d0fa61302411556b3be80ba11359415adc210e/evolution-uninstall.py" -o "$UNINSTALL_STAGE/evolution-uninstall.py"
-  printf '%s  %s\n' '904cb9bdaab2378f7e58643c8e49868a5988f2de5efb0cf5e2b9e647058a66c2' "$UNINSTALL_STAGE/evolution-uninstall.py" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b10d5e60f296cfefd4904b0c0d6c5d075821fdbc/evolution-uninstall.py" -o "$UNINSTALL_STAGE/evolution-uninstall.py"
+  printf '%s  %s\n' 'f77bbfa78cc5b1499ada6819813b2c6d004fa5a7a255d13f217165fa7ce59d68' "$UNINSTALL_STAGE/evolution-uninstall.py" | sha256sum -c - >/dev/null
   curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/79aa1ad9a71acf4fe6bd46e456693f2919199e73/evolution-reinstall.py" -o "$UNINSTALL_STAGE/evolution-reinstall.py"
   printf '%s  %s\n' 'a86badb9c558940c908cc908b9d35a780becba701751cf5441f83a881ca10217' "$UNINSTALL_STAGE/evolution-reinstall.py" | sha256sum -c - >/dev/null
   curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/2ac6b169a63bcec4ff31f06f841a3272f0400352/evolution-retire-v1.py" -o "$UNINSTALL_STAGE/evolution-retire-v1.py"
@@ -256,8 +258,8 @@ install_integrations() {
 }
 install_session_helpers() {
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-web-addon.tmp.XXXXXX)
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/d2d248603056e6d9af61020de865a2eed40adced/evolution-install-web-addon.sh" -o "$HELPER_TMP"
-  printf '%s  %s\n' 'e7bd76a29678cfe9ae36f277eb7ba30d61c27dae3c0c60437de037ebb87167c9' "$HELPER_TMP" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/410e5159b9a9dc5570dc4739c1043a76b265a3a9/evolution-install-web-addon.sh" -o "$HELPER_TMP"
+  printf '%s  %s\n' '35c5a166187b1ef9eacdfaf6e7212272330348f046659ea40b439060401fe624' "$HELPER_TMP" | sha256sum -c - >/dev/null
   chmod 700 "$HELPER_TMP"
   mv -f "$HELPER_TMP" /usr/local/sbin/evolution-install-web-addon
   HELPER_TMP=$(mktemp /usr/local/sbin/evolution-install-recibo.tmp.XXXXXX)
@@ -372,6 +374,10 @@ IMAGE_CLEANUP_CRON
   EVOLUTION_CLEANUP_PROJECT="$PROJECT_DIR" EVOLUTION_CLEANUP_VERIFIED=1 python3 /usr/local/sbin/evolution-image-cleanup.py
 }
 # IMAGE-ARCHIVE-CLEANUP-END
+record_installed_release() {
+  [ "${EVOLUTION_MODE:-apply}" != web-addon ] || return 0
+  if [ -f /usr/local/sbin/evolution-web-update.py ]; then python3 /usr/local/sbin/evolution-web-update.py --record-release; fi
+}
 choose_api_key() {
   CURRENT_API_KEY="${1:-}"
   API_KEY="${EVOLUTION_API_KEY:-}"
@@ -514,8 +520,8 @@ wait_api() {
 
 upgrade_existing_api() {
   UPGRADE_HELPER=$(mktemp "$PROJECT_DIR/.upgrade-api.XXXXXX")
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/5e76161023bd67c124c2698fbc34830401616059/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
-  printf '%s  %s\n' '604c2dd847378a7a884080c751bdff7d51e23e0b311dcddadbcf434b30bb4ad3' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b10d5e60f296cfefd4904b0c0d6c5d075821fdbc/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
+  printf '%s  %s\n' '6fd0896cd9646f8f88cff575bed2cac758c101ad40e252ea4c5287a7850ea132' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
   python3 "$UPGRADE_HELPER"
   rm -f "$UPGRADE_HELPER"
 }
@@ -529,7 +535,7 @@ force_existing_pairing_reset() {
 # PAIRING-POLICY-BEGIN
 apply_existing_pairing_policy() {
   PAIRINGS_RESET=0
-  [ "$2" = 2.3.7 ] || { echo 'ERRO: versao final nao validada; pareamentos preservados.'; return 1; }
+  case "$2" in 2.3.7|2.3.8) ;; *) echo 'ERRO: versao final nao validada; pareamentos preservados.'; return 1 ;; esac
   case "${EVOLUTION_FORCE_RECONNECT:-auto}" in
     0) echo 'Reconexao desativada explicitamente pelo operador.'; return 0 ;;
     1) ;;
@@ -690,7 +696,7 @@ patch_existing_v2() {
   /usr/local/sbin/evolution-install-monitor --prepare-only
   upgrade_existing_api
   install_integrations
-  API_VERSION_AFTER="$(docker exec "$API_CONTAINER" node -e "(async()=>{const v=String(require('/evolution/package.json').version).replace(/^v/,'');if(v!=='2.3.7')process.exit(1);const r=await fetch('http://127.0.0.1:8080/instance/fetchInstances',{headers:{apikey:process.env.AUTHENTICATION_API_KEY},signal:AbortSignal.timeout(5000)});if(!r.ok||!Array.isArray(await r.json()))process.exit(1);console.log(v)})().catch(()=>process.exit(1))")"
+  API_VERSION_AFTER="$(docker exec "$API_CONTAINER" node -e "(async()=>{const v=String(require('/evolution/package.json').version).replace(/^v/,'');if(!['2.3.7','2.3.8'].includes(v))process.exit(1);const r=await fetch('http://127.0.0.1:8080/instance/fetchInstances',{headers:{apikey:process.env.AUTHENTICATION_API_KEY},signal:AbortSignal.timeout(5000)});if(!r.ok||!Array.isArray(await r.json()))process.exit(1);console.log(v)})().catch(()=>process.exit(1))")"
   apply_existing_pairing_policy "$API_VERSION_BEFORE" "$API_VERSION_AFTER"
   retire_legacy_v1
   echo "API: HTTP $CODE"
@@ -702,13 +708,14 @@ patch_existing_v2() {
     echo 'V2 verificada e componentes atualizados. Pareamentos WhatsApp preservados; nenhum novo QR solicitado.'
   fi
   python3 "$REINSTALL_HELPER" --record-identity
+  record_installed_release
   exit 0
 }
 # WEB-ADDON-MODE-BEGIN
 if [ "${EVOLUTION_MODE:-apply}" = web-addon ]; then
   [ -d /opt/mk-auth/admin ] || { echo 'ERRO: MK-AUTH nao encontrado.'; exit 1; }
   [ "$(docker inspect --format '{{.State.Running}}' "$API_CONTAINER")" = true ] || { echo 'ERRO: API precisa estar ativa para instalar o addon.'; exit 1; }
-  [ "$(docker exec "$API_CONTAINER" node -p "require('/evolution/package.json').version")" = 2.3.7 ] || { echo 'ERRO: atualize primeiro a API para 2.3.7 com o modo normal.'; exit 1; }
+  case "$(docker exec "$API_CONTAINER" node -p "require('/evolution/package.json').version")" in 2.3.7|2.3.8) ;; *) echo 'ERRO: API compativel 2.3.7 ou 2.3.8 necessaria; use o modo normal.'; exit 1 ;; esac
   ensure_reinstall_helper
   install_session_helpers
   /usr/local/sbin/evolution-install-monitor
@@ -882,6 +889,7 @@ install_integrations
 cleanup_image_archives
 echo
 python3 "$REINSTALL_HELPER" --record-identity
+record_installed_release
 echo "Evolution API v2 instalada com sucesso."
 echo "Porta: $API_PORT"
 echo "Manager: $(env_value SERVER_URL)/manager"
