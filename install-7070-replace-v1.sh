@@ -392,7 +392,8 @@ choose_api_key() {
 }
 create_env() {
   if [ -s "$ENV_FILE" ]; then
-    choose_api_key "$(env_value AUTHENTICATION_API_KEY)"
+    echo "Versao da API instalada: $API_VERSION_BEFORE"
+  choose_api_key "$(env_value AUTHENTICATION_API_KEY)"
     sed "s/^AUTHENTICATION_API_KEY=.*/AUTHENTICATION_API_KEY=$API_KEY/" "$ENV_FILE" > "$ENV_FILE.tmp"
     grep -q '^AUTHENTICATION_API_KEY=' "$ENV_FILE.tmp" || printf 'AUTHENTICATION_API_KEY=%s\n' "$API_KEY" >> "$ENV_FILE.tmp"
     chmod 600 "$ENV_FILE.tmp"; mv -f "$ENV_FILE.tmp" "$ENV_FILE"
@@ -513,8 +514,8 @@ wait_api() {
 
 upgrade_existing_api() {
   UPGRADE_HELPER=$(mktemp "$PROJECT_DIR/.upgrade-api.XXXXXX")
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/e4095778b39b55d7224e38029d3dafddb6c044f3/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
-  printf '%s  %s\n' '79f268691b1052ced86a57e22aa83b3279c5e5dfd534ad4125a4bfeb654c5cca' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/5e76161023bd67c124c2698fbc34830401616059/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
+  printf '%s  %s\n' '604c2dd847378a7a884080c751bdff7d51e23e0b311dcddadbcf434b30bb4ad3' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
   python3 "$UPGRADE_HELPER"
   rm -f "$UPGRADE_HELPER"
 }
@@ -681,7 +682,7 @@ patch_existing_v2() {
   fi
   CODE="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/" || true)"
   [ "$CODE" = "200" ] || { echo "ERRO: API existente nao respondeu HTTP 200 (retorno: $CODE)."; exit 1; }
-  if [ "$CHANGED" -eq 0 ]; then echo "Evolution V2 ja estava totalmente corrigida. Nenhuma alteracao necessaria."; else echo "PATCH concluido e validado com sucesso."; fi
+  if [ "$CHANGED" -eq 0 ]; then echo "Manager ja estava corrigido. Verificando API e atualizando componentes."; else echo "PATCH concluido e validado com sucesso."; fi
   install_log_rotation
   install_mkauth_recibo_log_rotation
   ensure_reinstall_helper
