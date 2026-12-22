@@ -29,7 +29,23 @@ class UpgradeTests(unittest.TestCase):
             self.fail('Unexpected Docker mutation: '+str(args))
         with patch.object(u.os,'geteuid',return_value=0),patch.object(u,'inspect',return_value=api),patch.object(u,'run',side_effect=run),patch.object(u,'probe',return_value={'version':os.environ.get('TEST_CURRENT_VERSION','2.3.8'),'instances':[{'name':'KEEP_CONNECTED'}]}),patch.object(u.subprocess,'check_call') as backup:
             u.main();backup.assert_not_called()
-        self.assertFalse(any(e[:2] in [('docker','stop'),('docker','rename'),('docker','run')] for e in events))
+        self.assertFalse(any(e[:2] in [('docker','stop'),('docker','rename'),('docker','run'),('docker','pull')] for e in events))
+
+    def test_cached_target_is_used_without_registry_access(self):
+        with patch.object(u,'run',return_value=json.dumps([{'Id':'sha256:cached'}])) as docker:
+            self.assertEqual(u.target_image()['Id'],'sha256:cached')
+        docker.assert_called_once_with('docker','image','inspect',u.IMAGE)
+
+    def test_missing_target_is_pulled_once(self):
+        missing=u.subprocess.CalledProcessError(1,['docker','image','inspect'])
+        with patch.object(u,'run',side_effect=[missing,'pulled',json.dumps([{'Id':'sha256:new'}])]) as docker:
+            self.assertEqual(u.target_image()['Id'],'sha256:new')
+        self.assertEqual(docker.call_args_list[1].args,('docker','pull',u.IMAGE))
+
+    def test_registry_failure_is_reported_before_mutation(self):
+        failed=u.subprocess.CalledProcessError(1,['docker'])
+        with patch.object(u,'run',side_effect=[failed,failed]):
+            with self.assertRaisesRegex(ValueError,'registro Docker'):u.target_image()
 
     def test_238_keeps_newer_api_image(self):
         with patch.dict(os.environ,{'TEST_CURRENT_VERSION':'2.3.8'}):self.test_current_version_with_different_image_continues_without_recreating_api()

@@ -253,17 +253,24 @@ def restore_redis(folder, redis, password):
     run('docker', 'start', REDIS)
 
 
+def target_image():
+    # Reuse the immutable digest locally; registry availability must not block cached upgrades.
+    try:
+        return json.loads(run('docker','image','inspect',IMAGE))[0]
+    except subprocess.CalledProcessError:
+        try:
+            run('docker','pull',IMAGE)
+        except subprocess.CalledProcessError:
+            raise ValueError('Nao foi possivel baixar a imagem validada. API preservada; confira acesso ao registro Docker.')
+        return json.loads(run('docker','image','inspect',IMAGE))[0]
+
+
 def main():
     if os.geteuid() != 0:
         raise ValueError('Execute como root.')
     os.umask(0o077)
     info, pg, redis = inspect(API), inspect(PG), inspect(REDIS)
     progress('image')
-    run('docker', 'pull', IMAGE)
-    target = json.loads(run('docker', 'image', 'inspect', IMAGE))[0]
-    if info['Image'] == target['Id']:
-        print('API ja utiliza a imagem 2.3.8 validada.')
-        return
     before = probe(API)
     version = str(before['version']).lstrip('v')
     if version == TARGET_VERSION:
@@ -271,6 +278,7 @@ def main():
         return
     if version not in ('2.3.4','2.3.7'):
         raise ValueError('API detectada: '+version+'. Atualizacao automatica validada de 2.3.4/2.3.7 para 2.3.8. Versao atual preservada; addons ainda nao atualizados.')
+    target = target_image()
     if info['HostConfig']['NetworkMode'] != 'evolution_v2_net':
         raise ValueError('Rede nao padrao; API preservada.')
     volume(pg, '/var/lib/postgresql/data')
