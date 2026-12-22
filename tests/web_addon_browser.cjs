@@ -39,7 +39,7 @@ const assert=require('assert/strict');
  assert.equal(await testPage.locator('#evolution-server-test-link').count(),0);
  assert.equal(await testPage.locator('#evolution-server-test-card').evaluate(el=>!!el.closest('form')),false);
  await testPage.getByLabel('Tipo de teste',{exact:true}).selectOption('billing_pdf');
- await testPage.getByLabel('Número de teste',{exact:true}).fill('11999999999');await testPage.getByRole('button',{name:'Enviar teste para este número'}).click();await testPage.getByText('Teste aceito pela API.',{exact:false}).waitFor();
+ await testPage.getByLabel('Número de teste',{exact:true}).fill('11999999999');await testPage.getByRole('button',{name:'Enviar teste para este número'}).click();await testPage.getByText('Teste aceito pela API: logo com a mensagem e, em seguida, PDF separado.',{exact:false}).waitFor();
  for(const width of [1280,400]){await testPage.setViewportSize({width,height:800});await testPage.waitForTimeout(100);const fit=await testPage.evaluate(()=>{const a=document.querySelector('[name=wapp_host]').getBoundingClientRect(),b=document.getElementById('evolution-server-test-card').getBoundingClientRect();return {a:a.left,b:b.left,aw:a.width,bw:b.width}});assert.ok(Math.abs(fit.a-fit.b)<2);assert.ok(Math.abs(fit.aw-fit.bw)<2);}
  assert.ok(testPage.url().endsWith('/admin/conf_zap_serv.hhvm'));assert.ok(await testPage.locator('#evolution-server-test-card').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
  denied=await testPage.request.post('http://127.0.0.1/admin/addons/evolution/server-test.php',{form:{csrf:testCsrf,phone:'5511999999999'}});assert.equal(denied.status(),429);await testPage.close();
