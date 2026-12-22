@@ -524,8 +524,8 @@ wait_api() {
 
 upgrade_existing_api() {
   UPGRADE_HELPER=$(mktemp "$PROJECT_DIR/.upgrade-api.XXXXXX")
-  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/eb3acebc305241465d5b5595b6f50880cdae3aa8/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
-  printf '%s  %s\n' 'f35887a20e3330976b7817028d2bbdd7b868eb3e78ebdd77deab1f2fcb31c727' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
+  curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/8a4ed58ad4ee91bae9c5bd4f4b41d40cd0704a61/evolution-upgrade-api.py" -o "$UPGRADE_HELPER"
+  printf '%s  %s\n' '43d9e8c5a3b73d791aac7fd381ba68e38725c8edef9456f89913dba852c1e728' "$UPGRADE_HELPER" | sha256sum -c - >/dev/null
   python3 "$UPGRADE_HELPER"
   rm -f "$UPGRADE_HELPER"
 }
