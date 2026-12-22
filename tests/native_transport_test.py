@@ -4,6 +4,7 @@ from urllib.parse import quote
 spec=importlib.util.spec_from_file_location('web_addon_native',Path(__file__).resolve().parents[1]/'evolution-install-web-addon.py');w=importlib.util.module_from_spec(spec);spec.loader.exec_module(w)
 SOURCE=b"""<?php
 class EVOLUTION2 {
+ public $wapp_login;
  public function urls($name) {
   $this->wapp_login=$name;
   $wapp_login = $this->wapp_login;

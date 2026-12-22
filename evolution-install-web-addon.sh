@@ -5,8 +5,8 @@ umask 077
 PROJECT=/opt/vpscloud-evolution-v2
 STAGE=$(mktemp -d "$PROJECT/.web-addon.XXXXXX")
 mkdir -p "$STAGE/addon/evolution"
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b10d5e60f296cfefd4904b0c0d6c5d075821fdbc/evolution-install-web-addon.py" -o "$STAGE/evolution-install-web-addon.py"
-printf '%s  %s\n' 'b22af83a43b85ae946083f7068a7792e0cf937b7b3c8a645f87e0d0f5bd13429' "$STAGE/evolution-install-web-addon.py" | sha256sum -c - >/dev/null
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/56a80e3e2a0dd7b668b33bbc1bc5907c56281c62/evolution-install-web-addon.py" -o "$STAGE/evolution-install-web-addon.py"
+printf '%s  %s\n' 'd1e690f47ac313ae2f32fcb39711c9d7e747407d47c59029f4ec9af9eaa5deff' "$STAGE/evolution-install-web-addon.py" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/eb3acebc305241465d5b5595b6f50880cdae3aa8/addon/evolution/index.php" -o "$STAGE/addon/evolution/index.php"
 printf '%s  %s\n' '25d091734ce20dd6d26123bc045e79174e8cc43a3b13d034c1352e56ea342cf0' "$STAGE/addon/evolution/index.php" | sha256sum -c - >/dev/null
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/brsxdlols/VPSCLOUD-EVOLUTIONV2/b10d5e60f296cfefd4904b0c0d6c5d075821fdbc/addon/evolution/native-menu.js" -o "$STAGE/addon/evolution/native-menu.js"
