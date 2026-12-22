@@ -40,3 +40,11 @@ function evolution_server_test_payload($kind,$phone,$provider='Provedor',$root='
  $pdf=evolution_test_billing_pdf($provider,$logo);
  return ['route'=>'sendMedia','payload'=>['number'=>$phone,'mediatype'=>'document','mimetype'=>'application/pdf','fileName'=>'cobranca-teste-sem-valor.pdf','media'=>base64_encode($pdf),'caption'=>'TESTE - SEM VALOR PARA PAGAMENTO. Cobrança fictícia de '.$provider.' para validar o envio de PDF. Nenhum título real foi gerado.']];
 }
+
+function evolution_server_test_messages($kind,$phone,$provider='Provedor',$root='/opt/mk-auth'){
+ $document=evolution_server_test_payload($kind,$phone,$provider,$root);
+ if($kind!=='billing_pdf')return [$document];
+ $image=evolution_server_test_payload('image',$phone,$provider,$root);
+ $image['payload']['caption']="*TESTE - SEM VALOR PARA PAGAMENTO*\n\n*Cobrança de demonstração*\nOlá, Cliente de exemplo! Segue uma cobrança fictícia no valor de *R$ 100,00*.\nO PDF de teste será enviado em seguida, em uma mensagem separada.\n\nNenhum pagamento deve ser realizado. Nenhum título real foi gerado.\n\nMensagem de teste do servidor WhatsApp do MK-AUTH.";
+ return [$image,$document];
+}
