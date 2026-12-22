@@ -60,6 +60,7 @@ jobs:
       - run: php addon/tests.php
       - run: php tests/reauth_test.php
       - run: php tests/addon_connection_test.php
+      - run: php tests/server_test_media.php
       - run: find addon -name "*.php" -exec php -l {} \;
       - run: node tests/installer.test.cjs
       - run: node tests/monitor-ui.test.cjs

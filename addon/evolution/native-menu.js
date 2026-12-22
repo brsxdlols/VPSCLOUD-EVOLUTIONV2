@@ -17,9 +17,12 @@
    const help=document.createElement('p');help.textContent='Envia uma mensagem de teste usando o servidor e a inst\xe2ncia j\xe1 gravados. Use seu pr\xf3prio n\xfamero ou de algu\xe9m que concordou com o teste.';help.style.cssText='line-height:1.5;margin:12px 0';
    const label=document.createElement('label');label.htmlFor='evolution-server-test-phone';label.textContent='N\xfamero de teste';label.style.display='block';
    const phone=document.createElement('input');phone.id=label.htmlFor;phone.type='tel';phone.inputMode='tel';phone.maxLength=25;phone.placeholder='55 + DDD + n\xfamero';phone.style.cssText='box-sizing:border-box;display:block;width:100%;min-width:0;margin:6px 0 14px;padding:12px;border:1px solid #b9cbd9;border-radius:5px;font-size:16px';
+   const kindLabel=document.createElement('label');kindLabel.htmlFor='evolution-server-test-type';kindLabel.textContent='Tipo de teste';
+   const kind=document.createElement('select');kind.id=kindLabel.htmlFor;kind.style.cssText=phone.style.cssText;[['text','Mensagem de texto'],['image','Imagem da logo do provedor'],['billing_pdf','Cobran\xe7a fict\xedcia em PDF com logo']].forEach(([value,text])=>{const option=document.createElement('option');option.value=value;option.textContent=text;kind.append(option);});
+   const note=document.createElement('p');note.textContent='O PDF usa dados fict\xedcios, sem valor para pagamento. N\xe3o cria t\xedtulos nem altera a fila.';
    const send=document.createElement('button');send.type='button';send.className='button';send.textContent='Enviar teste para este n\xfamero';send.style.cssText='background:#11865f;color:white;border:0;border-radius:5px;padding:12px;white-space:normal;height:auto;cursor:pointer';
    const result=document.createElement('p');result.setAttribute('role','status');result.style.cssText='margin-top:12px;line-height:1.5;overflow-wrap:anywhere';
-   card.append(heading,help,label,phone,send,result);
+   card.append(heading,help,kindLabel,kind,note,label,phone,send,result);
    const nativeForm=host.closest('form');if(nativeForm)nativeForm.insertAdjacentElement('afterend',card);else host.parentElement.append(card);
    function alignTestCard(){
     card.style.maxWidth='none';card.style.marginLeft='0';card.style.width='100%';
@@ -34,7 +37,7 @@
     if(!phone.value.trim()){result.textContent='Informe o n\xfamero de teste com DDD.';phone.focus();return;}
     send.disabled=true;result.textContent='Enviando teste...';
     async function request(url,options){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options});let data;try{data=await response.json();}catch{throw Error('Sess\xe3o expirada ou resposta inv\xe1lida. Entre novamente no MK-AUTH.');}if(!response.ok)throw Error(data.error||'Falha no teste.');return data;}
-    try{const challenge=await request(endpoint+'?csrf=1');const data=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({phone:phone.value,csrf:challenge.csrf})});result.textContent=data.message||data.error;}
+    try{const challenge=await request(endpoint+'?csrf=1');const data=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({phone:phone.value,test_type:kind.value,csrf:challenge.csrf})});result.textContent=data.message||data.error;}
     catch(error){result.textContent=error.message+' Confira o WhatsApp antes de repetir.';}finally{send.disabled=false;}
    };
    phone.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();send.click();}});

@@ -38,6 +38,7 @@ const assert=require('assert/strict');
  await testPage.goto('http://127.0.0.1/admin/conf_zap_serv.hhvm');await testPage.setViewportSize({width:400,height:800});
  assert.equal(await testPage.locator('#evolution-server-test-link').count(),0);
  assert.equal(await testPage.locator('#evolution-server-test-card').evaluate(el=>!!el.closest('form')),false);
+ await testPage.getByLabel('Tipo de teste',{exact:true}).selectOption('billing_pdf');
  await testPage.getByLabel('Número de teste',{exact:true}).fill('11999999999');await testPage.getByRole('button',{name:'Enviar teste para este número'}).click();await testPage.getByText('Teste aceito pela API.',{exact:false}).waitFor();
  for(const width of [1280,400]){await testPage.setViewportSize({width,height:800});await testPage.waitForTimeout(100);const fit=await testPage.evaluate(()=>{const a=document.querySelector('[name=wapp_host]').getBoundingClientRect(),b=document.getElementById('evolution-server-test-card').getBoundingClientRect();return {a:a.left,b:b.left,aw:a.width,bw:b.width}});assert.ok(Math.abs(fit.a-fit.b)<2);assert.ok(Math.abs(fit.aw-fit.bw)<2);}
  assert.ok(testPage.url().endsWith('/admin/conf_zap_serv.hhvm'));assert.ok(await testPage.locator('#evolution-server-test-card').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));

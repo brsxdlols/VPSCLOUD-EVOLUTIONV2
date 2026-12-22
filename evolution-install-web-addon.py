@@ -119,6 +119,8 @@ def main():
     run('php','-l',str(PACKAGE/'reauth.php'))
     run('php','-l',str(PACKAGE/'title-photo.php'))
     run('php','-l',str(PACKAGE/'server-test.php'))
+    run('php','-l',str(PACKAGE/'test-media.php'))
+    run('php','-l',str(PACKAGE/'vendor/fpdf/fpdf.php'))
     info=json.loads(run('docker','inspect','evolution_v2_api'))[0]
     host,port=address(info,json.loads(run('ip','-j','route','get','1.1.1.1')))
     try:
@@ -150,8 +152,12 @@ def main():
     os.chown(str(target),0,gid);os.chmod(str(target),0o755)
     shutil.copyfile(str(PACKAGE/'index.php'),str(target/'index.php'));os.chmod(str(target/'index.php'),0o644)
     shutil.copyfile(str(PACKAGE/'reauth.php'),str(target/'reauth.php'));os.chmod(str(target/'reauth.php'),0o644)
-    for name in ['title-photo.php','title-photo.js','menu-recovery.js','server-test.php','update.php']:
+    for name in ['title-photo.php','title-photo.js','menu-recovery.js','server-test.php','test-media.php','update.php']:
         shutil.copyfile(str(PACKAGE/name),str(target/name));os.chmod(str(target/name),0o644)
+    for name in ['fpdf.php','license.txt','README.md','font/helvetica.php','font/helveticab.php']:
+        destination=target/'vendor/fpdf'/name;destination.parent.mkdir(parents=True,exist_ok=True)
+        for directory in [target/'vendor',target/'vendor/fpdf',destination.parent]:os.chmod(str(directory),0o755)
+        shutil.copyfile(str(PACKAGE/'vendor/fpdf'/name),str(destination));os.chmod(str(destination),0o644)
     link=target/'addons.class.php'
     if not link.exists():link.symlink_to(ROOT/'include/addons.inc.hhvm')
     original=menu_path.read_text();temp=menu_path.with_suffix('.evolution-tmp')
