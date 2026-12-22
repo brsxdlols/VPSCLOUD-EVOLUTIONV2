@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
 import urllib.request
 import urllib.error
 
@@ -75,6 +76,30 @@ ProxyPassReverse "BASE" "http://127.0.0.1:PORTBASE"
 </LocationMatch>
 '''.replace('PORT',port).replace('BASE',base).replace('MENU_VERSION',menu_version())
 
+def patch_native_transport(path,backup):
+    # Native MK-AUTH emits PHP jobs; encode the instance path before generating them.
+    if not path.exists():return 'absent'
+    if path.is_symlink() or not path.is_file():raise ValueError('Adaptador nativo inesperado; arquivo preservado.')
+    source=path.read_bytes()
+    if re.search(rb'\$wapp_login\s*=\s*rawurlencode\(\(string\)\$this->wapp_login\)\s*;',source):return 'already-patched'
+    pattern=rb'\$wapp_login\s*=\s*\$this->wapp_login\s*;'
+    if len(re.findall(pattern,source))!=1 or any(route not in source for route in [b'/message/sendText/{$wapp_login}',b'/message/sendMedia/{$wapp_login}']):
+        print('INFO: adaptador nativo nao reconhecido; montagem de URL nao alterada.')
+        return 'unrecognized'
+    updated=re.sub(pattern,b'$wapp_login = rawurlencode((string)$this->wapp_login);',source,count=1)
+    backup.mkdir(parents=True,exist_ok=True)
+    saved=backup/'native-evolution2-before.php';saved.write_bytes(source);os.chmod(str(saved),0o600)
+    stat=path.stat();fd,name=tempfile.mkstemp(prefix='.evolution2-url-',suffix='.php',dir=str(path.parent));candidate=Path(name)
+    try:
+        with os.fdopen(fd,'wb') as stream:stream.write(updated)
+        subprocess.check_output(['php','-l',str(candidate)],stderr=subprocess.DEVNULL)
+        os.chmod(str(candidate),stat.st_mode&0o777);os.chown(str(candidate),stat.st_uid,stat.st_gid)
+        os.replace(str(candidate),str(path))
+    finally:
+        if candidate.exists():candidate.unlink()
+    print('Adaptador nativo: nome da instancia codificado nas URLs de texto e anexos. Backup: '+str(saved))
+    return 'patched'
+
 def main():
     import grp
     if os.geteuid()!=0:raise ValueError('Execute como root.')
@@ -97,6 +122,7 @@ def main():
     gid=grp.getgrnam('www-data').gr_gid
     backup=PROJECT/'backups'/('web-addon-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(os.getpid()))
     backup.mkdir(parents=True,mode=0o700)
+    patch_native_transport(ROOT/'libs/ZAP/evolution2.php',backup)
     if target.exists():shutil.copytree(str(target),str(backup/'addon-before'),symlinks=True)
     menu_path=ROOT/'admin/addons/addon.js';shutil.copy2(str(menu_path),str(backup/'addon.js'))
     old_conf=CONF.read_bytes() if CONF.exists() else None
