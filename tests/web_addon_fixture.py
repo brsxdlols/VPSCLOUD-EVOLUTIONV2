@@ -22,6 +22,7 @@ def main():
     shutil.copyfile(str(ROOT/'addon/evolution/index.php'),str(target/'index.php'))
     (target/'addons.class.php').write_text("<?php session_name('ci_native_session');session_start();")
     (target/'login-fixture.php').write_text("<?php session_name('ci_native_session');session_start();$_SESSION['MKA_Logado']=1;$_SESSION['MKA_Usuario']='ci-admin';header('Location: /admin/addons/evolution/');")
+    (native/'include/conexao.php').write_text("<?php define('CONHOSTNAME','127.0.0.1:3307');define('CONUSERNAME','root');define('CONPASSWRD','ci-db-only');define('CONDATABASE','mkradius');")
     (target.parents[1]/'config.php').write_text("<?php $conn=new mysqli('127.0.0.1','root','ci-db-only','mkradius',3307);")
     receipt=target.parent/'Recibo_Evolution';receipt.mkdir()
     for name in ['index.php','common.php']:shutil.copyfile(str(ROOT/'addon/Recibo_Evolution'/name),str(receipt/name))

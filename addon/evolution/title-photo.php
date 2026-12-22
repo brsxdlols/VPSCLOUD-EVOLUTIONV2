@@ -18,7 +18,7 @@ function evolution_title_photo($config){
         $connection=function(){$pick=function($scope){foreach(['conn','LOADMYSQL'] as $n)if(($scope[$n]??null) instanceof mysqli)return $scope[$n];return null;};if($c=$pick($GLOBALS))return $c;ob_start();include_once '/opt/mk-auth/admin/config.php';ob_end_clean();if($c=$pick(get_defined_vars())?:$pick($GLOBALS))return $c;if(defined('CONHOSTNAME')||is_file('/opt/mk-auth/include/conexao.php')){ob_start();include_once '/opt/mk-auth/include/conexao.php';ob_end_clean();if($c=$pick(get_defined_vars())?:$pick($GLOBALS))return $c;}return null;};$db=$connection();
         if(!($db instanceof mysqli))throw new RuntimeException('Configuracao nativa indisponivel.');
         $q=$db->query("SELECT nome,valor FROM sis_opcao WHERE nome IN ('wapp_servidor','wapp_host','wapp_login','libzap')");if(!$q)throw new RuntimeException('Configuracao WhatsApp indisponivel.');
-        $native=[];while($row=$q->fetch_assoc())$native[$row['nome']]=$row['valor'];
+        $native=[];while($row=$q->fetch_assoc())$native[$row['nome']]=$row['valor'];$native['wapp_login']=rawurldecode((string)($native['wapp_login']??''));
         $host=trim($native['wapp_host']??'');$url=parse_url(strpos($host,'://')===false?'http://'.$host:$host);
         $installed=parse_url('http://'.$config['address']);
         $v2=($native['wapp_servidor']??'')==='evolution2_api'||(($native['wapp_servidor']??'')==='evolution_api'&&($native['libzap']??'')==='/opt/mk-auth/libs/ZAP/evolution2.php');

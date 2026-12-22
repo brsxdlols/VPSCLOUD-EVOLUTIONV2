@@ -24,6 +24,12 @@ class NativeTransportTests(unittest.TestCase):
    urls=json.loads(subprocess.check_output(['php','-r',"require $argv[1];$o=new EVOLUTION2();echo json_encode($o->urls(json_decode(file_get_contents($argv[2]),true)));",str(self.file),str(value)]))
    self.assertEqual(urls,['/message/sendText/'+quote(name,safe='-_.~'),'/message/sendMedia/'+quote(name,safe='-_.~')])
   saved=self.file.read_bytes();self.assertEqual(w.patch_native_transport(self.file,self.backup),'already-patched');self.assertEqual(self.file.read_bytes(),saved)
+ def test_upgrades_previous_patch_and_accepts_encoded_identifier_without_doubling(self):
+  old=SOURCE.replace(b'$wapp_login = $this->wapp_login;',b'$wapp_login = rawurlencode((string)$this->wapp_login);');self.file.write_bytes(old)
+  self.assertEqual(w.patch_native_transport(self.file,self.backup),'patched')
+  value=self.root/'name.json';value.write_text(json.dumps('Sim%2B%20Telecom'))
+  urls=json.loads(subprocess.check_output(['php','-r',"require $argv[1];$o=new EVOLUTION2();echo json_encode($o->urls(json_decode(file_get_contents($argv[2]),true)));",str(self.file),str(value)]))
+  self.assertEqual(urls,['/message/sendText/Sim%2B%20Telecom','/message/sendMedia/Sim%2B%20Telecom'])
  def test_unrecognized_vendor_format_is_preserved(self):
   self.file.write_bytes(b'<?php class Different {}');before=self.file.read_bytes()
   self.assertEqual(w.patch_native_transport(self.file,self.backup),'unrecognized');self.assertEqual(self.file.read_bytes(),before)

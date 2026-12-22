@@ -37,7 +37,7 @@ if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
   $config=json_decode(@file_get_contents('/opt/mk-auth/dados/evolution/bridge.json'),true);
   if(!is_array($config)||empty($config['port'])||!is_int($config['port'])||$config['port']<1||$config['port']>65535||!function_exists('curl_init'))throw new RuntimeException('Atualize o addon Evolution para habilitar o teste.');
   $native=evolution_test_native($config);$_SESSION['evolution_send_test_last']=time();session_write_close();
-  $path=rawurlencode($native['wapp_login']);$health=evolution_test_request($config,$native,'/instance/connectionState/'.$path);
+  $path=rawurlencode(rawurldecode($native['wapp_login']));$health=evolution_test_request($config,$native,'/instance/connectionState/'.$path);
   if($health['http']!==200||($health['body']['instance']['state']??'')!=='open')throw new RuntimeException('Instancia desconectada, conectando ou API indisponivel. Nenhum teste enviado.');
   $r=evolution_test_request($config,$native,'/message/sendText/'.$path,['number'=>$phone,'text'=>'Teste de envio do servidor WhatsApp do MK-AUTH. Mensagem de teste sem boleto, foto ou dados de clientes.']);
   if(!$r['error']&&in_array($r['http'],[200,201],true)&&!empty($r['body']['key']['id']))evolution_test_reply(200,['message'=>'Teste aceito pela API. Confira a chegada no numero informado; aceite nao comprova entrega.']);

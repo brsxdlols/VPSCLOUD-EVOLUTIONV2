@@ -81,12 +81,12 @@ def patch_native_transport(path,backup):
     if not path.exists():return 'absent'
     if path.is_symlink() or not path.is_file():raise ValueError('Adaptador nativo inesperado; arquivo preservado.')
     source=path.read_bytes()
-    if re.search(rb'\$wapp_login\s*=\s*rawurlencode\(\(string\)\$this->wapp_login\)\s*;',source):return 'already-patched'
-    pattern=rb'\$wapp_login\s*=\s*\$this->wapp_login\s*;'
+    if b'$wapp_login = rawurlencode(rawurldecode((string)$this->wapp_login));' in source:return 'already-patched'
+    pattern=rb'\$wapp_login\s*=\s*(?:\$this->wapp_login|rawurlencode\(\(string\)\$this->wapp_login\))\s*;'
     if len(re.findall(pattern,source))!=1 or any(route not in source for route in [b'/message/sendText/{$wapp_login}',b'/message/sendMedia/{$wapp_login}']):
         print('INFO: adaptador nativo nao reconhecido; montagem de URL nao alterada.')
         return 'unrecognized'
-    updated=re.sub(pattern,b'$wapp_login = rawurlencode((string)$this->wapp_login);',source,count=1)
+    updated=re.sub(pattern,b'$wapp_login = rawurlencode(rawurldecode((string)$this->wapp_login));',source,count=1)
     backup.mkdir(parents=True,exist_ok=True)
     saved=backup/'native-evolution2-before.php';saved.write_bytes(source);os.chmod(str(saved),0o600)
     stat=path.stat();fd,name=tempfile.mkstemp(prefix='.evolution2-url-',suffix='.php',dir=str(path.parent));candidate=Path(name)
@@ -99,6 +99,13 @@ def patch_native_transport(path,backup):
         if candidate.exists():candidate.unlink()
     print('Adaptador nativo: nome da instancia codificado nas URLs de texto e anexos. Backup: '+str(saved))
     return 'patched'
+
+def normalize_native_identifier(backup):
+    code='<?php\ntry {\n if(!is_file(\'/opt/mk-auth/include/conexao.php\')){echo json_encode([\'status\'=>\'unsupported-db\']);exit;}\n ob_start();include \'/opt/mk-auth/include/conexao.php\';ob_end_clean();\n foreach([\'CONHOSTNAME\',\'CONUSERNAME\',\'CONPASSWRD\',\'CONDATABASE\'] as $k)if(!defined($k)){echo json_encode([\'status\'=>\'unsupported-db\']);exit;}\n $db=new mysqli(CONHOSTNAME,CONUSERNAME,CONPASSWRD,CONDATABASE);if($db->connect_errno)throw new RuntimeException();\n $q=$db->query("SELECT nome,valor FROM sis_opcao WHERE nome IN (\'wapp_host\',\'wapp_login\',\'wapp_servidor\',\'libzap\')");if(!$q)throw new RuntimeException();$s=[];while($r=$q->fetch_assoc())$s[$r[\'nome\']]=$r[\'valor\'];\n $cfg=json_decode(file_get_contents(\'/opt/mk-auth/dados/evolution/bridge.json\'),true);$host=trim($s[\'wapp_host\']??\'\');$url=parse_url(strpos($host,\'://\')===false?\'http://\'.$host:$host);$installed=parse_url(\'http://\'.$cfg[\'address\']);\n $v2=($s[\'wapp_servidor\']??\'\')===\'evolution2_api\'||(($s[\'wapp_servidor\']??\'\')===\'evolution_api\'&&($s[\'libzap\']??\'\')===\'/opt/mk-auth/libs/ZAP/evolution2.php\');\n if(!$v2||!$url||($url[\'scheme\']??\'\')!==\'http\'||!in_array($url[\'host\']??\'\',[\'127.0.0.1\',\'localhost\',$installed[\'host\']],true)||($url[\'port\']??80)!==$cfg[\'port\']||!in_array($url[\'path\']??\'\',[\'\',\'/\'],true)||isset($url[\'user\'])||isset($url[\'pass\'])||empty($s[\'wapp_login\'])){echo json_encode([\'status\'=>\'not-local-v2\']);exit;}\n $ch=curl_init(\'http://127.0.0.1:\'.$cfg[\'port\'].\'/instance/fetchInstances\');curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_PROXY=>\'\',CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>15,CURLOPT_HTTPHEADER=>[\'apikey: \'.$cfg[\'api_key\']]]);$raw=curl_exec($ch);$http=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);$rows=json_decode($raw,true);if($http!==200||!is_array($rows))throw new RuntimeException();\n $current=$s[\'wapp_login\'];$names=[];foreach($rows as $row)if(is_string($row[\'name\']??null))$names[]=$row[\'name\'];\n $actual=in_array($current,$names,true)?$current:(in_array(rawurldecode($current),$names,true)?rawurldecode($current):null);\n if($actual===null){echo json_encode([\'status\'=>\'instance-not-found\']);exit;}\n $canonical=rawurlencode($actual);if($canonical===$current){echo json_encode([\'status\'=>\'current\']);exit;}\n $backup=getenv(\'VPSCLOUD_NATIVE_IDENTIFIER_BACKUP\');if(!$backup||file_put_contents($backup,json_encode([\'wapp_login\'=>$current]))===false)throw new RuntimeException();chmod($backup,0600);\n $q=$db->prepare("UPDATE sis_opcao SET valor=? WHERE nome=\'wapp_login\' AND valor=? LIMIT 1");if(!$q)throw new RuntimeException();$q->bind_param(\'ss\',$canonical,$current);if(!$q->execute()||$q->affected_rows!==1)throw new RuntimeException();$q->close();echo json_encode([\'status\'=>\'changed\']);\n} catch(Throwable $e){fwrite(STDERR,"Falha ao preparar identificador nativo.\\n");exit(1);}\n'
+    result=subprocess.check_output(['php'],input=code.encode('utf8'),stderr=subprocess.DEVNULL,env=dict(os.environ,VPSCLOUD_NATIVE_IDENTIFIER_BACKUP=str(backup/'native-instance-before.json')))
+    state=json.loads(result.decode('utf8'))
+    print('Compatibilidade do identificador nativo: '+state.get('status','unknown'))
+    return state
 
 def main():
     import grp
@@ -136,6 +143,7 @@ def main():
     api_key=next((x.split('=',1)[1] for x in info['Config']['Env'] if x.startswith('AUTHENTICATION_API_KEY=')),'')
     if not api_key:raise ValueError('Chave da API local nao encontrada.')
     private.write_text(json.dumps({'secret':secret,'address':host,'port':int(port),'api_key':api_key}));os.chown(str(private),0,gid);os.chmod(str(private),0o640)
+    normalize_native_identifier(backup)
     rate=data/'reauth';rate.mkdir(exist_ok=True);os.chown(str(rate),0,gid);os.chmod(str(rate),0o2770)
     bridge_secret=monitor/'bridge-secret.json';bridge_secret.write_text(json.dumps({'secret':secret}));os.chmod(str(bridge_secret),0o600)
     target.mkdir(parents=True,exist_ok=True)
