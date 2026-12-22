@@ -10,7 +10,7 @@ try {
  check($document['route']==='sendMedia'&&$payload['mediatype']==='document'&&$payload['mimetype']==='application/pdf','document send route');
  check(strpos($pdf,'%PDF-')===0&&strpos($pdf,'/Subtype /Image')!==false&&preg_match_all('~/Type /Page\b~',$pdf)===1,'one page PDF with embedded logo');
  check(strpos($payload['caption'],'SEM VALOR PARA PAGAMENTO')!==false,'explicit fictitious caption');
- try{evolution_server_test_payload('arbitrary','5511999999999','CI',$root);check(false,'reject invalid type');}catch(RuntimeException $e){check(true,'reject invalid type');}
+ $rejected=false;try{evolution_server_test_payload('arbitrary','5511999999999','CI',$root);}catch(RuntimeException $e){$rejected=true;}check($rejected,'reject invalid type');
  unlink($root.'/mkfiles/logo.png');
- try{evolution_server_test_payload('billing_pdf','5511999999999','CI',$root);check(false,'missing logo fails before send');}catch(RuntimeException $e){check(true,'missing logo fails before send');}
+ $rejected=false;try{evolution_server_test_payload('billing_pdf','5511999999999','CI',$root);}catch(RuntimeException $e){$rejected=true;}check($rejected,'missing logo fails before send');
 } finally {if(is_file($root.'/mkfiles/logo.png'))unlink($root.'/mkfiles/logo.png');rmdir($root.'/mkfiles');rmdir($root);}
